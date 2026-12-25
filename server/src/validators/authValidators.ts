@@ -21,6 +21,10 @@ export const onboardSchema = z.object({
   preferredLang: supportedLangEnum.default('en-IN'),
 });
 
+export const loginByEmailSchema = z.object({
+  email: z.string().trim().email('Please enter a valid email'),
+});
+
 export const demoAuthSchema = z.object({
   reset: z.boolean().optional().default(false),
 });

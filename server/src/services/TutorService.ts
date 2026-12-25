@@ -1,5 +1,11 @@
 import type { ICurriculumProvider } from '../integrations/sarvam/interfaces.js';
-import type { ITutorMessage, SkillLevel, SupportedLang } from '../types/domain.js';
+import type {
+  ITutorMessage,
+  ITutorReply,
+  SkillLevel,
+  SupportedLang,
+  TutorModelId,
+} from '../types/domain.js';
 
 /**
  * Handles inline "Wait, why?" micro-tutor conversations (SRP + DIP).
@@ -13,8 +19,8 @@ export class TutorService {
     language: SupportedLang;
     history: ITutorMessage[];
     question: string;
-  }): Promise<{ reply: string }> {
-    const reply = await this.curriculumAI.chatWithTutor(params);
-    return { reply };
+    modelId?: TutorModelId;
+  }): Promise<ITutorReply> {
+    return this.curriculumAI.chatWithTutor(params);
   }
 }

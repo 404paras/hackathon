@@ -4,10 +4,12 @@ import type {
   ITopicDeepDive,
   ITopicQuiz,
   ITutorMessage,
+  ITutorReply,
   IVoiceGradeResult,
   LearningStyle,
   SkillLevel,
   SupportedLang,
+  TutorModelId,
 } from '../../types/domain.js';
 
 /**
@@ -47,7 +49,8 @@ export interface ICurriculumProvider {
     language: SupportedLang;
     history: ITutorMessage[];
     question: string;
-  }): Promise<string>;
+    modelId?: TutorModelId;
+  }): Promise<ITutorReply>;
 
   gradeVoiceExplanation(params: {
     topicTitle: string;

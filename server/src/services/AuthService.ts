@@ -24,6 +24,11 @@ export class AuthService {
     private readonly topicRepo: ITopicRepository
   ) {}
 
+  async loginByEmail(email: string): Promise<{ found: boolean; user: IUser | null }> {
+    const existing = await this.userRepo.findByEmail(email.trim().toLowerCase());
+    return { found: Boolean(existing), user: existing };
+  }
+
   async onboardUser(input: {
     name: string;
     email: string;

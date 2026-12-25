@@ -159,9 +159,27 @@ export interface DashboardData {
   };
 }
 
+export type TutorModelId =
+  | 'sarvam-105b'
+  | 'sarvam-105b-think'
+  | 'sarvam-105b-conversations'
+  | 'deepseekv4.1-flash-1214'
+  | 'gemma4'
+  | 'qwen38-27b';
+
 export interface TutorMessage {
   role: 'user' | 'assistant';
   content: string;
+  followUpQuestion?: string;
+  options?: string[];
+  modelUsed?: TutorModelId;
+}
+
+export interface TutorReply {
+  reply: string;
+  followUpQuestion?: string;
+  options: string[];
+  modelUsed: TutorModelId;
 }
 
 export interface VoiceGradeResult {

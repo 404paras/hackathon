@@ -5,9 +5,10 @@ import {
   BookmarkCheck,
   CheckSquare,
   HelpCircle,
+  Loader2,
   Sparkles,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArcadeBadge } from '../../components/ui/ArcadeBadge';
 import { ArcadeButton } from '../../components/ui/ArcadeButton';
 import { ArcadeCard } from '../../components/ui/ArcadeCard';
@@ -16,24 +17,33 @@ import type { TopicDeepDive } from '../../types';
 interface DeepDiveViewProps {
   topicTitle: string;
   deepDive: TopicDeepDive;
+  translating?: boolean;
   onOpenQuiz: () => void;
   onOpenTutor: (prefill?: string) => void;
 }
 
 /**
- * Interactive 4-Step Full Deep Dive study deck with chunky progress bar,
- * worked examples, pitfalls, cheat-sheet, and inline micro-tutor trigger.
+ * Adaptive Full Deep Dive study deck supporting dynamic step counts (3–6 steps)
+ * based on natural topic complexity, with worked examples, pitfalls, cheat-sheet,
+ * live Comfort Language translation, and inline micro-tutor triggers.
  */
 export function DeepDiveView({
   topicTitle,
   deepDive,
+  translating = false,
   onOpenQuiz,
   onOpenTutor,
 }: DeepDiveViewProps) {
   const [stepIdx, setStepIdx] = useState(0);
   const steps = deepDive.steps || [];
-  const current = steps[stepIdx] ?? steps[0];
-  const progressPct = steps.length > 0 ? Math.round(((stepIdx + 1) / steps.length) * 100) : 100;
+
+  useEffect(() => {
+    setStepIdx(0);
+  }, [topicTitle]);
+
+  const safeIdx = Math.min(stepIdx, Math.max(0, steps.length - 1));
+  const current = steps[safeIdx] ?? steps[0];
+  const progressPct = steps.length > 0 ? Math.round(((safeIdx + 1) / steps.length) * 100) : 100;
 
   if (!current) return null;
 
@@ -42,9 +52,17 @@ export function DeepDiveView({
       {/* Step Progress Header */}
       <ArcadeCard compact tone="white">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-          <ArcadeBadge tone="mint">
-            Step {stepIdx + 1} of {steps.length}
-          </ArcadeBadge>
+          <div className="flex flex-wrap items-center gap-2">
+            <ArcadeBadge tone="mint">
+              Step {safeIdx + 1} of {steps.length}
+            </ArcadeBadge>
+            {translating && (
+              <ArcadeBadge tone="lavender">
+                <Loader2 className="h-3 w-3 animate-spin" />
+                Translating...
+              </ArcadeBadge>
+            )}
+          </div>
           <span className="font-mono text-xs font-extrabold">{progressPct}% Complete</span>
         </div>
 
@@ -56,17 +74,18 @@ export function DeepDiveView({
           />
         </div>
 
-        {/* Step Pill Selector */}
-        <div className="mt-3 grid grid-cols-4 gap-2">
+        {/* Dynamic Responsive Step Pills (adapts to 3, 4, 5, or 6 steps cleanly) */}
+        <div className="mt-3 flex flex-wrap gap-2">
           {steps.map((s, idx) => (
             <button
-              key={s.stepNumber}
+              key={`${s.stepNumber}-${idx}`}
               type="button"
               onClick={() => setStepIdx(idx)}
-              className={`rounded-xl border-2 border-[#111] py-2 font-mono text-xs font-extrabold cursor-pointer transition ${
-                idx === stepIdx
+              title={s.title}
+              className={`min-w-[54px] flex-1 rounded-xl border-2 border-[#111] px-2.5 py-2 font-mono text-xs font-extrabold cursor-pointer transition ${
+                idx === safeIdx
                   ? 'bg-[#FFE866] shadow-[2px_2px_0_#111]'
-                  : idx < stepIdx
+                  : idx < safeIdx
                     ? 'bg-[#A7F3D0]'
                     : 'bg-white hover:bg-[#FFFDF5]'
               }`}
@@ -80,9 +99,9 @@ export function DeepDiveView({
       {/* Active Step Card */}
       <ArcadeCard tone="white" className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
+          <div className="min-w-0 flex-1">
             <span className="font-mono text-xs font-bold uppercase text-[#555]">
-              {topicTitle} · Part 0{current.stepNumber}
+              {topicTitle} · Part 0{current.stepNumber} of 0{steps.length}
             </span>
             <h2 className="mt-1 font-display text-2xl sm:text-3xl font-extrabold leading-tight">
               {current.title}
@@ -94,7 +113,7 @@ export function DeepDiveView({
             onClick={() =>
               onOpenTutor(`In "${current.title}", wait — why does this step work this way?`)
             }
-            className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#111] bg-[#DDD6FE] px-3 py-2 font-mono text-xs font-bold cursor-pointer shadow-[2px_2px_0_#111] hover:bg-[#FFE866]"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border-2 border-[#111] bg-[#DDD6FE] px-3 py-2 font-mono text-xs font-bold cursor-pointer shadow-[2px_2px_0_#111] hover:bg-[#FFE866]"
           >
             <HelpCircle className="h-4 w-4" />
             Wait, why?
@@ -124,14 +143,14 @@ export function DeepDiveView({
         <div className="flex items-center justify-between gap-2.5 pt-2">
           <ArcadeButton
             variant="white"
-            disabled={stepIdx === 0}
+            disabled={safeIdx === 0}
             onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
           >
             <ArrowLeft className="h-4 w-4" />
             Prev
           </ArcadeButton>
 
-          {stepIdx < steps.length - 1 ? (
+          {safeIdx < steps.length - 1 ? (
             <ArcadeButton
               variant="ink"
               onClick={() => setStepIdx((i) => Math.min(steps.length - 1, i + 1))}

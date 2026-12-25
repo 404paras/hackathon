@@ -146,7 +146,7 @@ export function VisualBriefView({
             <div>
               <h3 className="font-display text-lg font-extrabold">Ready for the next move?</h3>
               <p className="text-xs text-[#555]">
-                Go deeper with a 4-step walkthrough, or jump straight into the Mastery Quiz for your stamp.
+                Go deeper with a step-by-step walkthrough, or jump straight into the Mastery Quiz for your stamp.
               </p>
             </div>
             <ArcadeBadge tone="coral">Decision Point</ArcadeBadge>

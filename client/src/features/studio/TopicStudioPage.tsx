@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ArcadeButton } from '../../components/ui/ArcadeButton';
 import { LoadingBlock } from '../../components/ui/LoadingBlock';
 import { useApp } from '../../context/AppContext';
-import { useBriefTranslation } from '../../hooks/useTopicTranslation';
+import { useBriefTranslation, useDeepDiveTranslation } from '../../hooks/useTopicTranslation';
 import { progressApi } from '../../services/api/progressApi';
 import { topicApi } from '../../services/api/topicApi';
 import type {
@@ -92,6 +92,12 @@ export function TopicStudioPage({ topicTitle, onBackHome, onOpenTopic }: TopicSt
 
   const { brief: displayBrief, translating } = useBriefTranslation(
     topic?.brief,
+    `${topic?.slug ?? topicTitle}::${style}`,
+    user?.preferredLang ?? 'en-IN'
+  );
+
+  const { deepDive: displayDeepDive, translating: translatingDeepDive } = useDeepDiveTranslation(
+    deepDive,
     `${topic?.slug ?? topicTitle}::${style}`,
     user?.preferredLang ?? 'en-IN'
   );
@@ -260,15 +266,16 @@ export function TopicStudioPage({ topicTitle, onBackHome, onOpenTopic }: TopicSt
 
       {tab === 'deepDive' && (
         <>
-          {loadingDeepDive || !deepDive ? (
+          {loadingDeepDive || !displayDeepDive ? (
             <LoadingBlock
-              title={`Building 4-Step Deep Dive...`}
-              subtitle="Writing concrete worked examples, common pitfalls, and a quick revision cheat-sheet."
+              title={`Building Full Deep Dive...`}
+              subtitle="Crafting a tailored step-by-step walkthrough with worked examples, pitfalls, and a revision cheat-sheet."
             />
           ) : (
             <DeepDiveView
               topicTitle={topic?.title ?? topicTitle}
-              deepDive={deepDive}
+              deepDive={displayDeepDive}
+              translating={translatingDeepDive}
               onOpenQuiz={() => void openQuizTab()}
               onOpenTutor={handleOpenTutor}
             />

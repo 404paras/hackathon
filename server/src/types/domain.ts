@@ -174,10 +174,27 @@ export interface IDashboardData {
   };
 }
 
+/** Supported live-verified Sarvam v2 chat models selectable inside the Tutor Drawer. */
+export type TutorModelId =
+  | 'sarvam-105b'
+  | 'sarvam-105b-think'
+  | 'sarvam-105b-conversations'
+  | 'deepseekv4.1-flash-1214'
+  | 'gemma4'
+  | 'qwen38-27b';
+
 /** Contextual message exchanged with the inline "Wait, why?" tutor. */
 export interface ITutorMessage {
   role: 'user' | 'assistant';
   content: string;
+}
+
+/** Structured response from the inline Tutor including clickable follow-up options. */
+export interface ITutorReply {
+  reply: string;
+  followUpQuestion?: string;
+  options: string[];
+  modelUsed: TutorModelId;
 }
 
 /** Voice Feynman transcription + conceptual grading output. */

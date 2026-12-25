@@ -1,14 +1,16 @@
-import { SARVAM_MODELS } from '../../config/constants.js';
+import { SARVAM_MODELS, TUTOR_MODEL_CONFIG } from '../../config/constants.js';
 import type {
   IDailySpark,
   ITopicBrief,
   ITopicDeepDive,
   ITopicQuiz,
   ITutorMessage,
+  ITutorReply,
   IVoiceGradeResult,
   LearningStyle,
   SkillLevel,
   SupportedLang,
+  TutorModelId,
 } from '../../types/domain.js';
 import { extractJson } from '../../utils/jsonExtractor.js';
 import { toSlug } from '../../utils/slug.js';
@@ -156,11 +158,11 @@ export class SarvamCurriculumProvider implements ICurriculumProvider {
     const raw = await this.requestJson<ITopicDeepDive>(
       promptTemplates.topicDeepDive(params),
       'deep dive generation',
-      2200
+      2600
     );
 
     const steps = Array.isArray(raw.steps)
-      ? raw.steps.slice(0, 4).map((s, idx) => ({
+      ? raw.steps.slice(0, 6).map((s, idx) => ({
           stepNumber: idx + 1,
           title: s.title || `Step ${idx + 1}`,
           explanation: s.explanation || '',
@@ -222,11 +224,17 @@ export class SarvamCurriculumProvider implements ICurriculumProvider {
     language: SupportedLang;
     history: ITutorMessage[];
     question: string;
-  }): Promise<string> {
+    modelId?: TutorModelId;
+  }): Promise<ITutorReply> {
+    const selectedId: TutorModelId = params.modelId && TUTOR_MODEL_CONFIG[params.modelId]
+      ? params.modelId
+      : 'sarvam-105b';
+    const meta = TUTOR_MODEL_CONFIG[selectedId];
+
     try {
       const client = getSarvamClient();
       const response = await client.chat.completionsV2({
-        model: SARVAM_MODELS.CONVERSATIONS,
+        model: meta.sdkModel,
         messages: [
           { role: 'system', content: promptTemplates.tutorSystem(params) },
           ...params.history.slice(-8).map((m) => ({
@@ -235,14 +243,45 @@ export class SarvamCurriculumProvider implements ICurriculumProvider {
           })),
           { role: 'user', content: params.question },
         ],
-        temperature: 0.55,
-        max_tokens: 260,
+        temperature: 0.25,
+        max_tokens: meta.reasoningEffort === 'low' ? 950 : 480,
+        response_format: { type: 'json_object' },
+        ...(meta.reasoningEffort ? { reasoning_effort: meta.reasoningEffort } : {}),
       });
 
-      return (
-        response.choices?.[0]?.message?.content?.trim() ||
-        'Great question! Try breaking the concept down into input → core step → output.'
-      );
+      const rawText = response.choices?.[0]?.message?.content?.trim() ?? '';
+      try {
+        const parsed = extractJson<{
+          reply?: string;
+          followUpQuestion?: string;
+          options?: unknown;
+        }>(rawText);
+
+        const options = Array.isArray(parsed.options)
+          ? parsed.options
+              .map((o) => String(o).trim())
+              .filter(Boolean)
+              .slice(0, 3)
+          : [];
+
+        return {
+          reply:
+            parsed.reply?.trim() ||
+            rawText ||
+            'Great question! Try breaking the concept down into input → core mechanism → output.',
+          followUpQuestion: parsed.followUpQuestion?.trim() || undefined,
+          options,
+          modelUsed: selectedId,
+        };
+      } catch {
+        return {
+          reply:
+            rawText ||
+            'Great question! Try breaking the concept down into input → core mechanism → output.',
+          options: [],
+          modelUsed: selectedId,
+        };
+      }
     } catch (err) {
       throw mapSarvamError(err, 'inline tutor chat');
     }

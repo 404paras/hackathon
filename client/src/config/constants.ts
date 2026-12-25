@@ -1,4 +1,60 @@
-import type { LearningStyle, SkillLevel, SupportedLang } from '../types';
+import type { LearningStyle, SkillLevel, SupportedLang, TutorModelId } from '../types';
+
+export interface TutorModelOption {
+  id: TutorModelId;
+  label: string;
+  shortLabel: string;
+  badge: string;
+  description: string;
+}
+
+/**
+ * Live-verified Sarvam v2 chat models selectable inside the Tutor Drawer (OCP).
+ */
+export const TUTOR_MODELS: TutorModelOption[] = [
+  {
+    id: 'sarvam-105b',
+    label: 'Sarvam 105B',
+    shortLabel: 'Sarvam 105B',
+    badge: 'Default',
+    description: 'Sharp, technically accurate Indic & English tutor',
+  },
+  {
+    id: 'sarvam-105b-think',
+    label: 'Sarvam 105B Think',
+    shortLabel: '105B Think',
+    badge: 'Deep Reason',
+    description: 'Step-by-step reasoning for tough CS & math doubts',
+  },
+  {
+    id: 'sarvam-105b-conversations',
+    label: 'Sarvam 105B Chat',
+    shortLabel: '105B Chat',
+    badge: 'Colloquial',
+    description: 'Natural, conversational Hinglish & regional tone',
+  },
+  {
+    id: 'deepseekv4.1-flash-1214',
+    label: 'DeepSeek v4.1 Flash',
+    shortLabel: 'DeepSeek v4.1',
+    badge: 'CS & Math',
+    description: 'High-precision code, algorithms & math explanations',
+  },
+  {
+    id: 'gemma4',
+    label: 'Gemma 4',
+    shortLabel: 'Gemma 4',
+    badge: 'Ultra Fast',
+    description: 'Blazing-fast concise explanations via Sarvam v2',
+  },
+  {
+    id: 'qwen38-27b',
+    label: 'Qwen 3.8 27B',
+    shortLabel: 'Qwen 27B',
+    badge: 'Fast Tech',
+    description: 'Snappy technical breakdowns via Sarvam v2',
+  },
+];
 
 export interface LanguageOption {
   code: SupportedLang;

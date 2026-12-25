@@ -31,6 +31,11 @@ Returns server status, database mode (`mongodb` | `memory`), and whether `SARVAM
 
 ## 2. Auth & Onboarding
 
+### `POST /api/auth/login`
+Checks whether an email already has a saved Study Pass so returning learners jump straight into their Home Hub without re-entering preferences.
+- **Body:** `{ email }`
+- **Response (`200`):** `{ found: boolean, user: User | null }`
+
 ### `POST /api/auth/onboard`
 Creates or updates a learner profile by email.
 - **Body:** `{ name, email, fieldOfStudy, level: "beginner"|"intermediate"|"advanced", goal, preferredLang }`
@@ -94,12 +99,12 @@ Returns a cached or freshly generated **Mastery Quiz** (3 scenario-based MCQs + 
 
 ---
 
-## 5. Inline Micro-Tutor (`sarvam-105b-conversations`)
+## 5. Inline Micro-Tutor (Multi-Model Sarvam v2)
 
 ### `POST /api/tutor/chat`
-Answers a learner's inline *"Wait, why?"* question in their selected Comfort Language (including natural Hinglish).
-- **Body:** `{ topicTitle, level, language, history: [{ role, content }], question }`
-- **Response (`200`):** `{ reply: string }`
+Answers a learner's inline *"Wait, why?"* question in their selected Comfort Language using any of 6 live-verified Sarvam v2 chat models (`sarvam-105b`, `sarvam-105b-think`, `sarvam-105b-conversations`, `deepseekv4.1-flash-1214`, `gemma4`, `qwen38-27b`) and returns structured clickable follow-up options.
+- **Body:** `{ topicTitle, level, language, history: [{ role, content }], question, modelId? }`
+- **Response (`200`):** `{ reply: string, followUpQuestion?: string, options: string[], modelUsed: TutorModelId }`
 
 ---
 

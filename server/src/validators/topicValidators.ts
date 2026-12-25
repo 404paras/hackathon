@@ -3,6 +3,15 @@ import { skillLevelEnum, supportedLangEnum } from './authValidators.js';
 
 export const learningStyleEnum = z.enum(['eli12', 'practical', 'interview']);
 
+export const tutorModelEnum = z.enum([
+  'sarvam-105b',
+  'sarvam-105b-think',
+  'sarvam-105b-conversations',
+  'deepseekv4.1-flash-1214',
+  'gemma4',
+  'qwen38-27b',
+]);
+
 export const dailySparkSchema = z.object({
   userId: z.string().trim().min(1),
   shuffle: z.boolean().optional().default(false),
@@ -30,4 +39,5 @@ export const tutorChatSchema = z.object({
     .max(12)
     .default([]),
   question: z.string().trim().min(1, 'Ask a question first').max(600),
+  modelId: tutorModelEnum.optional().default('sarvam-105b'),
 });

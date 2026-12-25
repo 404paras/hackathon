@@ -75,44 +75,31 @@ Notes:
     style: LearningStyle;
   }): string {
     const styleGuide = STYLE_CONFIG[params.style].promptInstruction;
-    return `Create an interactive 4-step Full Deep Dive on "${params.topicTitle}" for a ${params.level} learner in "${params.fieldOfStudy}".
+    return `Create an interactive Full Deep Dive on "${params.topicTitle}" for a ${params.level} learner in "${params.fieldOfStudy}".
 Teaching Style (${params.style}): ${styleGuide}
+
+Choose the NATURAL number of steps (between 3 and 6 steps) that fits this topic's real complexity and the learner's ${params.level} level:
+- Use 3 steps for focused, tight concepts (zero padding or filler).
+- Use 4–5 steps for multi-stage mechanisms or architectures.
+- Use 6 steps only for rich, complex systems with distinct moving parts.
+
+Every explanation must be 100% technically accurate—never invent fake performance claims or misleading analogies.
 
 Return ONLY valid JSON with these exact keys:
 {
   "steps": [
     {
       "stepNumber": 1,
-      "title": "Step title (Core Problem / Why It Exists)",
-      "explanation": "3-4 crisp, clear sentences",
-      "example": "Concrete worked example or scenario in 2-3 sentences",
+      "title": "Clear step title",
+      "explanation": "3-4 crisp, technically accurate sentences",
+      "example": "Concrete worked example or real scenario in 2-3 sentences",
       "keyTakeaway": "1 punchy memorable takeaway line"
-    },
-    {
-      "stepNumber": 2,
-      "title": "Step title (How It Works Under the Hood)",
-      "explanation": "3-4 crisp sentences",
-      "example": "Concrete worked example in 2-3 sentences",
-      "keyTakeaway": "1 punchy takeaway line"
-    },
-    {
-      "stepNumber": 3,
-      "title": "Step title (Key Trade-offs / Optimizations)",
-      "explanation": "3-4 crisp sentences",
-      "example": "Concrete worked example in 2-3 sentences",
-      "keyTakeaway": "1 punchy takeaway line"
-    },
-    {
-      "stepNumber": 4,
-      "title": "Step title (Applying It Like a Pro)",
-      "explanation": "3-4 crisp sentences",
-      "example": "Concrete worked example in 2-3 sentences",
-      "keyTakeaway": "1 punchy takeaway line"
     }
   ],
-  "commonPitfalls": ["Pitfall 1 (1 sentence)", "Pitfall 2 (1 sentence)", "Pitfall 3 (1 sentence)"],
+  "commonPitfalls": ["Pitfall 1 (1 accurate sentence)", "Pitfall 2 (1 accurate sentence)", "Pitfall 3 (1 accurate sentence)"],
   "cheatSheet": ["High-signal takeaway 1", "High-signal takeaway 2", "High-signal takeaway 3", "High-signal takeaway 4"]
-}`;
+}
+Ensure stepNumber increments sequentially starting at 1 (1..N where 3 <= N <= 6).`;
   },
 
   topicQuiz(params: { topicTitle: string; level: SkillLevel; style: LearningStyle }): string {
@@ -154,14 +141,30 @@ Ensure correctIndex is strictly an integer 0, 1, 2, or 3, and vary the correctIn
     const langMeta = LANGUAGE_CONFIG[params.language];
     const langHint =
       params.language === 'hinglish'
-        ? 'Respond in natural, friendly conversational Hinglish (Roman script, keeping technical terms in English).'
+        ? 'Write ALL text (reply, followUpQuestion, and options) in natural conversational Hinglish (Roman script, keeping standard technical terms in English).'
         : params.language === 'en-IN'
-          ? 'Respond in crisp, warm Indian English.'
-          : `Respond in friendly, modern colloquial ${langMeta.label} (${langMeta.nativeLabel}) while keeping core technical terms clear in English.`;
+          ? 'Write ALL text in crisp, warm Indian English.'
+          : `Write ALL text (reply, followUpQuestion, and options) cleanly in modern colloquial ${langMeta.label} (${langMeta.nativeLabel})—keep standard technical terms in English, but NEVER slip into random full English sentences or English hook questions.`;
 
-    return `You are BrainArcade's witty, encouraging inline micro-tutor helping a ${params.level} learner understand "${params.topicTitle}".
+    return `You are BrainArcade's accurate, warm inline micro-tutor helping a ${params.level} learner deeply understand "${params.topicTitle}".
 ${langHint}
-Keep replies under 90 words, use a crisp analogy or mini-example, and never lecture. End with a quick optional curiosity nudge if helpful.`;
+
+STRICT ACCURACY RULES:
+1. Technical precision comes FIRST. Never invent false speed/performance trade-offs, fake benchmarks, or misleading metaphors just to sound punchy.
+2. If comparing two mechanisms, state the real engineering/mathematical difference accurately.
+3. Keep "reply" concise (70–110 words), clear, and grounded in a concrete example.
+4. DO NOT end "reply" with generic yes/no filler like "Curious?" or "Want to know more?". Instead, put any specific next question in "followUpQuestion" and provide 2–3 concrete, clickable follow-up prompts in "options" so the learner can pick one directly or type their own question.
+
+Return ONLY valid JSON with these exact keys:
+{
+  "reply": "Clear, technically accurate explanation with a concrete mini-example (NO trailing yes/no question inside reply)",
+  "followUpQuestion": "Optional short specific prompt guiding what to explore next (or empty string if none needed)",
+  "options": [
+    "Specific clickable follow-up question 1 (max 60 chars)",
+    "Specific clickable follow-up question 2 (max 60 chars)",
+    "Specific clickable follow-up question 3 (max 60 chars)"
+  ]
+}`;
   },
 
   voiceGrader(params: {

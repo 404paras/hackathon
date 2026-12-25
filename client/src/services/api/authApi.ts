@@ -2,6 +2,13 @@ import type { SkillLevel, SupportedLang, User } from '../../types';
 import { apiRequest } from './httpClient';
 
 export const authApi = {
+  loginByEmail(email: string) {
+    return apiRequest<{ found: boolean; user: User | null }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  },
+
   onboard(body: {
     name: string;
     email: string;

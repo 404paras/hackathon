@@ -1,4 +1,4 @@
-import type { LearningStyle, SupportedLang } from '../types/domain.js';
+import type { LearningStyle, SupportedLang, TutorModelId } from '../types/domain.js';
 
 /**
  * Verified current Sarvam AI model IDs (all tested live against sarvamai@1.1.25).
@@ -10,6 +10,65 @@ export const SARVAM_MODELS = {
   STT: 'saaras:v4',
   TRANSLATE: 'mayura:v1',
 } as const;
+
+export interface TutorModelMeta {
+  id: TutorModelId;
+  sdkModel:
+    | 'sarvam-105b'
+    | 'sarvam-105b-conversations'
+    | 'deepseekv4.1-flash-1214'
+    | 'gemma4'
+    | 'qwen38-27b';
+  reasoningEffort?: 'none' | 'low';
+  label: string;
+  tag: string;
+}
+
+/**
+ * Declarative registry of live-verified Sarvam v2 chat models available in the Tutor Drawer (OCP).
+ */
+export const TUTOR_MODEL_CONFIG: Record<TutorModelId, TutorModelMeta> = {
+  'sarvam-105b': {
+    id: 'sarvam-105b',
+    sdkModel: 'sarvam-105b',
+    reasoningEffort: 'none',
+    label: 'Sarvam 105B',
+    tag: 'Accurate · Default',
+  },
+  'sarvam-105b-think': {
+    id: 'sarvam-105b-think',
+    sdkModel: 'sarvam-105b',
+    reasoningEffort: 'low',
+    label: 'Sarvam 105B Think',
+    tag: 'Deep Reasoning',
+  },
+  'sarvam-105b-conversations': {
+    id: 'sarvam-105b-conversations',
+    sdkModel: 'sarvam-105b-conversations',
+    label: 'Sarvam 105B Chat',
+    tag: 'Conversational Indic',
+  },
+  'deepseekv4.1-flash-1214': {
+    id: 'deepseekv4.1-flash-1214',
+    sdkModel: 'deepseekv4.1-flash-1214',
+    reasoningEffort: 'none',
+    label: 'DeepSeek v4.1 Flash',
+    tag: 'CS & Math Sharp',
+  },
+  gemma4: {
+    id: 'gemma4',
+    sdkModel: 'gemma4',
+    label: 'Gemma 4',
+    tag: 'Ultra Fast',
+  },
+  'qwen38-27b': {
+    id: 'qwen38-27b',
+    sdkModel: 'qwen38-27b',
+    reasoningEffort: 'none',
+    label: 'Qwen 3.8 27B',
+    tag: 'Fast Technical',
+  },
+};
 
 export interface LanguageMeta {
   code: SupportedLang;

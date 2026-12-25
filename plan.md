@@ -280,4 +280,15 @@ client/src/
 - [x] **8.4** Run full production build (`npm run build`) and verify zero TypeScript/Vite errors and zero leaked secrets.
 - [ ] **8.5** *(Final Launch Step)* Deploy Backend (Render) + Frontend (Vercel) with MongoDB Atlas, record 2-minute Demo Video, and submit before Dec 30!
 
-**✅ Checkpoint CP-8 (LOCAL MVP COMPLETE):** Clean production builds for both `server` and `client`, complete SOLID documentation, live MongoDB + 5 Sarvam AI models verified!
+**✅ Checkpoint CP-8 (LOCAL MVP COMPLETE):** Clean production builds for both `server` and `client`, complete SOLID documentation, live MongoDB (`hackathon` DB) + Sarvam AI models verified!
+
+---
+
+### Phase 9: UX Polish, Accuracy Guardrails & Multi-Model Tutor ✅ COMPLETE
+- [x] **9.1** Replace all native `<select>` dropdowns with reusable Neo-Brutalist `ArcadeDropdown.tsx` & `LanguagePicker.tsx` (`2.5px` ink borders, offset shadows, `#FFE866` selection, model badges).
+- [x] **9.2** Smart Returning User Login (`POST /api/auth/login`): existing emails skip onboarding Step 2 and restore preferences/streak immediately.
+- [x] **9.3** Add Navbar **Preferences** button (`SlidersHorizontal`) opening `PreferencesModal.tsx` to edit Field of Study, Skill Level, Goal, and Comfort Language anytime without signing out.
+- [x] **9.4** Upgrade Full Deep Dive to **dynamic natural step count (`3–6 steps`)** based on topic complexity & skill level + add `useDeepDiveTranslation` for seamless Comfort Language switching.
+- [x] **9.5** Upgrade inline **“Wait, why?” Tutor** with accuracy-first prompt guardrails (lower temperature `0.25`, strict language consistency), structured **clickable Follow-Up Option Chips** (pick an option OR type your own), and a custom BrainArcade **Model Switcher** exposing 6 live-verified Sarvam v2 models (`sarvam-105b`, `sarvam-105b-think`, `sarvam-105b-conversations`, `deepseekv4.1-flash-1214`, `gemma4`, `qwen38-27b`).
+
+**✅ Checkpoint CP-9 (PASSED):** Live Chrome & API verification confirmed `0` native selects, returning login skip, Preferences Modal, 6-model Tutor Switcher, accurate Hindi/Hinglish answers with clickable follow-up chips, and zero horizontal overflow on `375px` mobile.

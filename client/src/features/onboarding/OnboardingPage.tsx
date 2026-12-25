@@ -3,7 +3,8 @@ import { useState, type FormEvent } from 'react';
 import { ArcadeBadge } from '../../components/ui/ArcadeBadge';
 import { ArcadeButton } from '../../components/ui/ArcadeButton';
 import { ArcadeCard } from '../../components/ui/ArcadeCard';
-import { FIELD_PRESETS, GOAL_PRESETS, LANGUAGES, SKILL_LEVELS } from '../../config/constants';
+import { LanguagePicker } from '../../components/ui/LanguagePicker';
+import { FIELD_PRESETS, GOAL_PRESETS, SKILL_LEVELS } from '../../config/constants';
 import { useApp } from '../../context/AppContext';
 import { authApi } from '../../services/api/authApi';
 import type { SkillLevel, SupportedLang } from '../../types';
@@ -26,6 +27,7 @@ export function OnboardingPage({ onComplete }: OnboardingPageProps) {
   const [level, setLevel] = useState<SkillLevel>('intermediate');
   const [goal, setGoal] = useState(GOAL_PRESETS[0]);
   const [preferredLang, setPreferredLang] = useState<SupportedLang>('en-IN');
+  const [checkingEmail, setCheckingEmail] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
 
@@ -44,13 +46,35 @@ export function OnboardingPage({ onComplete }: OnboardingPageProps) {
     }
   };
 
-  const handleStep1 = (e: FormEvent) => {
+  const handleStep1 = async (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !email.trim()) {
-      showToast('Enter your name and email to continue.', 'error');
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      showToast('Enter your email to continue.', 'error');
       return;
     }
-    setStep(2);
+
+    try {
+      setCheckingEmail(true);
+      const { found, user } = await authApi.loginByEmail(cleanEmail);
+      if (found && user) {
+        setSessionUser(user);
+        await refreshDashboard(user.id);
+        showToast(`Welcome back, ${user.name}! Your preferences & streak are restored.`, 'success');
+        onComplete();
+        return;
+      }
+
+      if (!name.trim()) {
+        showToast('Looks like you’re new here — enter your name to create your Study Pass!', 'info');
+        return;
+      }
+      setStep(2);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not check account', 'error');
+    } finally {
+      setCheckingEmail(false);
+    }
   };
 
   const handleOnboard = async (e: FormEvent) => {
@@ -173,25 +197,10 @@ export function OnboardingPage({ onComplete }: OnboardingPageProps) {
             </div>
 
             {step === 1 ? (
-              <form onSubmit={handleStep1} className="space-y-4">
-                <div>
-                  <label className="block font-display text-sm font-bold mb-1.5" htmlFor="onb-name">
-                    What should we call you?
-                  </label>
-                  <input
-                    id="onb-name"
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g., Priya, Rohan, Ananya"
-                    className="arcade-input w-full px-3.5 py-2.5 text-base"
-                  />
-                </div>
-
+              <form onSubmit={(e) => void handleStep1(e)} className="space-y-4">
                 <div>
                   <label className="block font-display text-sm font-bold mb-1.5" htmlFor="onb-email">
-                    Email (saves your streak & stamps)
+                    Email (returning learners sign straight in!)
                   </label>
                   <input
                     id="onb-email"
@@ -204,13 +213,33 @@ export function OnboardingPage({ onComplete }: OnboardingPageProps) {
                   />
                 </div>
 
-                <ArcadeButton type="submit" variant="ink" fullWidth className="mt-2 py-3 text-base">
-                  Continue to Interests
+                <div>
+                  <label className="block font-display text-sm font-bold mb-1.5" htmlFor="onb-name">
+                    Name <span className="font-normal text-xs text-[#555]">(only needed if you’re new)</span>
+                  </label>
+                  <input
+                    id="onb-name"
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g., Priya, Rohan, Ananya"
+                    className="arcade-input w-full px-3.5 py-2.5 text-base"
+                  />
+                </div>
+
+                <ArcadeButton
+                  type="submit"
+                  variant="ink"
+                  fullWidth
+                  disabled={checkingEmail}
+                  className="mt-2 py-3 text-base"
+                >
+                  {checkingEmail ? 'Checking Study Pass...' : 'Sign In / Continue'}
                   <ArrowRight className="h-4 w-4" />
                 </ArcadeButton>
 
                 <p className="text-center text-xs text-[#555]">
-                  No password friction — sign back in anytime with the same email.
+                  Existing email? You’ll jump straight to your Home Hub — edit preferences anytime from the Navbar.
                 </p>
               </form>
             ) : (
@@ -290,21 +319,15 @@ export function OnboardingPage({ onComplete }: OnboardingPageProps) {
 
                 {/* Comfort Language */}
                 <div>
-                  <label className="block font-display text-sm font-bold mb-1.5" htmlFor="onb-lang">
+                  <span className="block font-display text-sm font-bold mb-1.5">
                     Comfort Language (switchable anytime)
-                  </label>
-                  <select
-                    id="onb-lang"
+                  </span>
+                  <LanguagePicker
                     value={preferredLang}
-                    onChange={(e) => setPreferredLang(e.target.value as SupportedLang)}
-                    className="arcade-input w-full px-3.5 py-2.5 text-sm font-bold"
-                  >
-                    {LANGUAGES.map((l) => (
-                      <option key={l.code} value={l.code}>
-                        {l.label} — {l.poweredBy}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setPreferredLang}
+                    fullWidth
+                    align="left"
+                  />
                 </div>
 
                 <div className="flex flex-col-reverse sm:flex-row gap-2.5 pt-2">

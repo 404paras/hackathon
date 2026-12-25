@@ -7,6 +7,8 @@ import type {
   TopicDeepDive,
   TopicQuiz,
   TutorMessage,
+  TutorModelId,
+  TutorReply,
   UserProgress,
 } from '../../types';
 import { apiRequest } from './httpClient';
@@ -49,10 +51,11 @@ export const topicApi = {
     topicTitle: string;
     level: SkillLevel;
     language: SupportedLang;
-    history: TutorMessage[];
+    history: Pick<TutorMessage, 'role' | 'content'>[];
     question: string;
+    modelId?: TutorModelId;
   }) {
-    return apiRequest<{ reply: string }>('/api/tutor/chat', {
+    return apiRequest<TutorReply>('/api/tutor/chat', {
       method: 'POST',
       body: JSON.stringify(body),
     });
