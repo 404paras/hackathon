@@ -27,7 +27,7 @@ function BrainArcadeShell() {
     <div className="min-h-dvh flex flex-col">
       <Navbar onGoHome={() => setActiveTopic(null)} />
 
-      <div className="flex-1">
+      <div className="flex-1 pt-[64px] sm:pt-[68px]">
         {!user ? (
           <OnboardingPage onComplete={() => setActiveTopic(null)} />
         ) : activeTopic ? (

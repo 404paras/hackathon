@@ -80,5 +80,12 @@ export interface ISpeechProvider {
  * AI contract for Indian language & Hinglish translation (ISP).
  */
 export interface ITranslationProvider {
-  translateTexts(texts: string[], targetLang: SupportedLang): Promise<string[]>;
+  translateTexts(
+    texts: string[],
+    targetLang: SupportedLang,
+    options?: {
+      sourceLang?: SupportedLang;
+      purpose?: 'reading' | 'audio';
+    }
+  ): Promise<string[]>;
 }

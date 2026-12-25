@@ -4,13 +4,16 @@ import { ArrowRight, Flame, Home, Zap } from 'lucide-react';
 import { useEffect } from 'react';
 import { ArcadeButton } from '../../components/ui/ArcadeButton';
 import { ArcadeModal } from '../../components/ui/ArcadeModal';
-import type { MasteryCompletionResult } from '../../types';
+import { getUi } from '../../config/i18n';
+import type { MasteryCompletionResult, SupportedLang } from '../../types';
 
 interface MasteryStampModalProps {
   open: boolean;
   topicTitle: string;
+  language: SupportedLang;
   result: MasteryCompletionResult | null;
   relatedTopics: string[];
+  canonicalRelatedTopics: string[];
   onClose: () => void;
   onGoHome: () => void;
   onSelectTopic: (title: string) => void;
@@ -23,12 +26,15 @@ interface MasteryStampModalProps {
 export function MasteryStampModal({
   open,
   topicTitle,
+  language,
   result,
   relatedTopics,
+  canonicalRelatedTopics,
   onClose,
   onGoHome,
   onSelectTopic,
 }: MasteryStampModalProps) {
+  const ui = getUi(language);
   useEffect(() => {
     if (open && result?.passed) {
       confetti({
@@ -63,9 +69,7 @@ export function MasteryStampModal({
         <div>
           <h3 className="font-display text-2xl sm:text-3xl font-extrabold">{topicTitle}</h3>
           <p className="mt-1 text-sm text-[#444]">
-            {result.passed
-              ? 'Stamped permanently into your BrainArcade Stamp Book.'
-              : 'Review the 60s Brief or try the Voice Teach-Back to claim your stamp!'}
+            {result.passed ? ui.stampedPermanently : ui.keepSparkingHint}
           </p>
         </div>
 
@@ -76,17 +80,17 @@ export function MasteryStampModal({
               <Zap className="h-5 w-5 fill-[#FF6B4A]" />+{result.xpEarned} XP
             </div>
             <div className="font-mono text-[10px] font-bold uppercase text-[#333]">
-              Total: {result.user.totalXp} XP
+              {ui.totalXp}: {result.user.totalXp} XP
             </div>
           </div>
 
           <div className="rounded-xl border-2 border-[#111] bg-[#FFE1D9] p-3 shadow-[3px_3px_0_#111]">
             <div className="flex items-center justify-center gap-1 font-display text-2xl font-extrabold">
               <Flame className="h-5 w-5 text-[#FF6B4A] fill-[#FF6B4A]" />
-              {result.user.streakCount} Days
+              {result.user.streakCount} {ui.days}
             </div>
             <div className="font-mono text-[10px] font-bold uppercase text-[#333]">
-              {result.streakIncremented ? 'Streak +1 Today!' : 'Streak Protected'}
+              {ui.streak}
             </div>
           </div>
         </div>
@@ -95,16 +99,16 @@ export function MasteryStampModal({
         {relatedTopics.length > 0 && (
           <div className="text-left rounded-xl border-2 border-[#111] bg-white p-3.5">
             <div className="font-mono text-[11px] font-extrabold uppercase text-[#555] mb-2">
-              Keep the momentum going →
+              {ui.keepMomentum}
             </div>
             <div className="flex flex-col gap-2">
-              {relatedTopics.slice(0, 3).map((rel) => (
+              {relatedTopics.slice(0, 3).map((rel, idx) => (
                 <button
-                  key={rel}
+                  key={`${canonicalRelatedTopics[idx] || rel}-${idx}`}
                   type="button"
                   onClick={() => {
                     onClose();
-                    onSelectTopic(rel);
+                    onSelectTopic(canonicalRelatedTopics[idx] || rel);
                   }}
                   className="flex items-center justify-between rounded-xl border-2 border-[#111] bg-[#FFFDF5] px-3 py-2 text-sm font-bold cursor-pointer hover:bg-[#FFE866]"
                 >
@@ -118,7 +122,7 @@ export function MasteryStampModal({
 
         <ArcadeButton variant="ink" fullWidth onClick={onGoHome}>
           <Home className="h-4 w-4" />
-          Back to Home Hub & Skill Map
+          {ui.backToHomeHub}
         </ArcadeButton>
       </div>
     </ArcadeModal>

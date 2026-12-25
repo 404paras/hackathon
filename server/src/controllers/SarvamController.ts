@@ -11,7 +11,10 @@ export class SarvamController {
   };
 
   translate = async (req: Request, res: Response): Promise<void> => {
-    const result = await this.speechService.translateTexts(req.body.texts, req.body.targetLang);
+    const result = await this.speechService.translateTexts(req.body.texts, req.body.targetLang, {
+      sourceLang: req.body.sourceLang,
+      purpose: req.body.purpose,
+    });
     res.status(200).json(result);
   };
 

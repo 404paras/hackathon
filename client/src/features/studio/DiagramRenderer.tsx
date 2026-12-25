@@ -1,7 +1,8 @@
 import { ArrowDown, ArrowRight, RotateCw, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { ArcadeBadge } from '../../components/ui/ArcadeBadge';
-import type { ConceptDiagram, DiagramNode } from '../../types';
+import { getUi } from '../../config/i18n';
+import type { ConceptDiagram, DiagramNode, SupportedLang } from '../../types';
 
 const ROLE_STYLES: Record<DiagramNode['role'], string> = {
   start: 'bg-[#FFE866]',
@@ -12,6 +13,7 @@ const ROLE_STYLES: Record<DiagramNode['role'], string> = {
 
 interface DiagramRendererProps {
   diagram: ConceptDiagram;
+  language: SupportedLang;
 }
 
 /**
@@ -19,7 +21,8 @@ interface DiagramRendererProps {
  * Displays vertical tappable nodes on mobile phones and horizontal / cycle grids on tablet & desktop.
  * Tapping any node reveals its focused explanation detail below.
  */
-export function DiagramRenderer({ diagram }: DiagramRendererProps) {
+export function DiagramRenderer({ diagram, language }: DiagramRendererProps) {
+  const ui = getUi(language);
   const [selectedId, setSelectedId] = useState<string>(diagram.nodes[0]?.id ?? '');
   const selectedNode = diagram.nodes.find((n) => n.id === selectedId) ?? diagram.nodes[0];
 
@@ -31,9 +34,9 @@ export function DiagramRenderer({ diagram }: DiagramRendererProps) {
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <ArcadeBadge tone="ink">
           <Sparkles className="h-3 w-3" />
-          Interactive Concept Diagram · {diagram.layout}
+          {ui.interactiveDiagram}
         </ArcadeBadge>
-        <span className="font-mono text-[11px] font-bold text-[#555]">Tap any node to inspect</span>
+        <span className="font-mono text-[11px] font-bold text-[#555]">{ui.tapNodeInspect}</span>
       </div>
 
       {/* Responsive Nodes Trail */}
@@ -108,7 +111,7 @@ export function DiagramRenderer({ diagram }: DiagramRendererProps) {
         <div className="mt-4 rounded-xl border-2 border-[#111] bg-white p-3.5 shadow-[2px_2px_0_#111]">
           <div className="flex items-center gap-2 mb-1">
             <span className="rounded-md border border-[#111] bg-[#FFE866] px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase">
-              Inspecting: {selectedNode.label}
+              {ui.inspecting}: {selectedNode.label}
             </span>
           </div>
           <p className="text-sm text-[#222] leading-relaxed">{selectedNode.detail}</p>

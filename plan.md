@@ -290,5 +290,12 @@ client/src/
 - [x] **9.3** Add Navbar **Preferences** button (`SlidersHorizontal`) opening `PreferencesModal.tsx` to edit Field of Study, Skill Level, Goal, and Comfort Language anytime without signing out.
 - [x] **9.4** Upgrade Full Deep Dive to **dynamic natural step count (`3–6 steps`)** based on topic complexity & skill level + add `useDeepDiveTranslation` for seamless Comfort Language switching.
 - [x] **9.5** Upgrade inline **“Wait, why?” Tutor** with accuracy-first prompt guardrails (lower temperature `0.25`, strict language consistency), structured **clickable Follow-Up Option Chips** (pick an option OR type your own), and a custom BrainArcade **Model Switcher** exposing 6 live-verified Sarvam v2 models (`sarvam-105b`, `sarvam-105b-think`, `sarvam-105b-conversations`, `deepseekv4.1-flash-1214`, `gemma4`, `qwen38-27b`).
+- [x] **9.6** **Fixed Navbar + Full 8-Language Consistency & Pure Native Audio:**
+  - Replaced `overflow-x: hidden` on `html/body` with `overflow-x: clip` and pinned `Navbar` (`fixed top-0 left-0 right-0 z-40` + matching page offset).
+  - Built complete zero-latency 8-language UI dictionary (`client/src/config/i18n.ts`) across `en-IN`, `hinglish`, `hi-IN`, `bn-IN`, `ta-IN`, `te-IN`, `mr-IN`, and `kn-IN` covering Navbar, Home Hub, Topic Studio, Deep Dive, Mastery Quiz, Voice Feynman, Tutor Drawer, and Stamp Modal.
+  - Upgraded `TranslationProvider` (`mayura:v1`) from half-English `modern-colloquial` to `classic-colloquial` + `fully-native` (for reading) and `spoken-form-in-native` (for Audio Sparks), plus arbitrary `sourceLang -> targetLang` translation.
+  - Extended client translation hooks (`useDashboardTranslation`, `useBriefTranslation`, `useDeepDiveTranslation`, `useQuizTranslation`) to cover Daily Spark, Skill Map, Stamp Book, diagram node/edge labels, related topics, and Mastery Quiz.
+  - Fixed `AudioSparkPlayer` race condition by blocking Play until native audio translation completes; verified all 8 languages live with `bulbul:v4-flash`.
+  - Upgraded `TutorDrawer` + `CurriculumProvider` to auto-translate existing chat messages/option chips on mid-chat language switch (`বাংলা → हिन्दी`) and lock new replies strictly to the active language.
 
-**✅ Checkpoint CP-9 (PASSED):** Live Chrome & API verification confirmed `0` native selects, returning login skip, Preferences Modal, 6-model Tutor Switcher, accurate Hindi/Hinglish answers with clickable follow-up chips, and zero horizontal overflow on `375px` mobile.
+**✅ Checkpoint CP-9 (PASSED):** Full production build (`server` + `client`, 0 errors) and live API + headless Chrome verification passed across all 8 languages (reading + `spoken-form-in-native` Bulbul MP3 audio, fixed navbar, and mid-chat Bengali → Hindi tutor switch).

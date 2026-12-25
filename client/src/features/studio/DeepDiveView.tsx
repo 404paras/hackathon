@@ -12,11 +12,13 @@ import { useEffect, useState } from 'react';
 import { ArcadeBadge } from '../../components/ui/ArcadeBadge';
 import { ArcadeButton } from '../../components/ui/ArcadeButton';
 import { ArcadeCard } from '../../components/ui/ArcadeCard';
-import type { TopicDeepDive } from '../../types';
+import { getUi } from '../../config/i18n';
+import type { SupportedLang, TopicDeepDive } from '../../types';
 
 interface DeepDiveViewProps {
   topicTitle: string;
   deepDive: TopicDeepDive;
+  language: SupportedLang;
   translating?: boolean;
   onOpenQuiz: () => void;
   onOpenTutor: (prefill?: string) => void;
@@ -30,10 +32,12 @@ interface DeepDiveViewProps {
 export function DeepDiveView({
   topicTitle,
   deepDive,
+  language,
   translating = false,
   onOpenQuiz,
   onOpenTutor,
 }: DeepDiveViewProps) {
+  const ui = getUi(language);
   const [stepIdx, setStepIdx] = useState(0);
   const steps = deepDive.steps || [];
 
@@ -54,16 +58,16 @@ export function DeepDiveView({
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <ArcadeBadge tone="mint">
-              Step {safeIdx + 1} of {steps.length}
+              {ui.stepOf(safeIdx + 1, steps.length)}
             </ArcadeBadge>
             {translating && (
               <ArcadeBadge tone="lavender">
                 <Loader2 className="h-3 w-3 animate-spin" />
-                Translating...
+                {ui.translating}
               </ArcadeBadge>
             )}
           </div>
-          <span className="font-mono text-xs font-extrabold">{progressPct}% Complete</span>
+          <span className="font-mono text-xs font-extrabold">{progressPct}% {ui.completePct}</span>
         </div>
 
         {/* Chunky Progress Bar */}
@@ -110,13 +114,11 @@ export function DeepDiveView({
 
           <button
             type="button"
-            onClick={() =>
-              onOpenTutor(`In "${current.title}", wait — why does this step work this way?`)
-            }
+            onClick={() => onOpenTutor(`${current.title} — ${topicTitle}?`)}
             className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border-2 border-[#111] bg-[#DDD6FE] px-3 py-2 font-mono text-xs font-bold cursor-pointer shadow-[2px_2px_0_#111] hover:bg-[#FFE866]"
           >
             <HelpCircle className="h-4 w-4" />
-            Wait, why?
+            {ui.waitWhy}
           </button>
         </div>
 
@@ -125,7 +127,7 @@ export function DeepDiveView({
         {/* Worked Example Box */}
         <div className="rounded-xl border-2 border-[#111] bg-[#FFFDF5] p-4 shadow-[3px_3px_0_#111]">
           <div className="font-mono text-[11px] font-extrabold uppercase text-[#6D28D9] mb-1">
-            ★ Concrete Example
+            ★ {ui.concreteExample}
           </div>
           <p className="text-sm sm:text-[15px] leading-relaxed text-[#111]">{current.example}</p>
         </div>
@@ -134,7 +136,7 @@ export function DeepDiveView({
         <div className="rounded-xl border-2 border-[#111] bg-[#FFE866] p-3.5 flex items-start gap-2.5">
           <Sparkles className="h-5 w-5 shrink-0 text-[#111] mt-0.5" />
           <div>
-            <div className="font-mono text-[10px] font-extrabold uppercase">Key Takeaway</div>
+            <div className="font-mono text-[10px] font-extrabold uppercase">{ui.keyTakeaway}</div>
             <p className="font-display text-sm sm:text-base font-bold">{current.keyTakeaway}</p>
           </div>
         </div>
@@ -147,7 +149,7 @@ export function DeepDiveView({
             onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
           >
             <ArrowLeft className="h-4 w-4" />
-            Prev
+            {ui.prev}
           </ArcadeButton>
 
           {safeIdx < steps.length - 1 ? (
@@ -156,13 +158,13 @@ export function DeepDiveView({
               onClick={() => setStepIdx((i) => Math.min(steps.length - 1, i + 1))}
               className="flex-1 sm:flex-none sm:px-6"
             >
-              Next Step
+              {ui.nextStep}
               <ArrowRight className="h-4 w-4" />
             </ArcadeButton>
           ) : (
             <ArcadeButton variant="coral" onClick={onOpenQuiz} className="flex-1 sm:flex-none sm:px-6">
               <CheckSquare className="h-4 w-4" />
-              Take Mastery Quiz →
+              {ui.takeMasteryQuiz}
             </ArcadeButton>
           )}
         </div>
@@ -173,7 +175,7 @@ export function DeepDiveView({
         <ArcadeCard tone="coral">
           <div className="flex items-center gap-2 font-display text-base font-extrabold mb-3">
             <AlertTriangle className="h-5 w-5 text-[#111]" />
-            Common Pitfalls to Avoid
+            {ui.commonPitfalls}
           </div>
           <ul className="space-y-2 text-sm text-[#111]">
             {deepDive.commonPitfalls.map((pitfall, idx) => (
@@ -188,7 +190,7 @@ export function DeepDiveView({
         <ArcadeCard tone="mint">
           <div className="flex items-center gap-2 font-display text-base font-extrabold mb-3">
             <BookmarkCheck className="h-5 w-5 text-[#111]" />
-            Quick Revision Cheat-Sheet
+            {ui.quickCheatSheet}
           </div>
           <ul className="space-y-2 text-sm text-[#111]">
             {deepDive.cheatSheet.map((bullet, idx) => (

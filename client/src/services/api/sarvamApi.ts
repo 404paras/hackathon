@@ -9,10 +9,19 @@ export const sarvamApi = {
     });
   },
 
-  translate(texts: string[], targetLang: SupportedLang) {
+  translate(
+    texts: string[],
+    targetLang: SupportedLang,
+    options?: { sourceLang?: SupportedLang; purpose?: 'reading' | 'audio' }
+  ) {
     return apiRequest<{ translatedTexts: string[] }>('/api/sarvam/translate', {
       method: 'POST',
-      body: JSON.stringify({ texts, targetLang }),
+      body: JSON.stringify({
+        texts,
+        targetLang,
+        sourceLang: options?.sourceLang ?? 'en-IN',
+        purpose: options?.purpose ?? 'reading',
+      }),
     });
   },
 

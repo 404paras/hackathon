@@ -1,11 +1,13 @@
 import { Headphones, Loader2, Pause, Play } from 'lucide-react';
 import { LANGUAGES } from '../../config/constants';
+import { getUi } from '../../config/i18n';
 import { useAudioSpark } from '../../hooks/useAudioSpark';
 import type { SupportedLang } from '../../types';
 
 interface AudioSparkPlayerProps {
   script: string;
   languageCode: SupportedLang;
+  translating?: boolean;
 }
 
 const WAVE_BARS = [10, 18, 12, 22, 14, 24, 10, 20, 15, 22, 12, 18, 14, 20];
@@ -18,20 +20,28 @@ function formatTime(sec: number): string {
 
 /**
  * Interactive Sarvam Bulbul v4 Flash Audio Spark player with animated waveform & speed toggle.
+ * Blocks playback while translation is in flight so Bulbul NEVER reads a stale English script
+ * when a regional Indian language is selected.
  */
-export function AudioSparkPlayer({ script, languageCode }: AudioSparkPlayerProps) {
+export function AudioSparkPlayer({
+  script,
+  languageCode,
+  translating = false,
+}: AudioSparkPlayerProps) {
   const { loading, playing, rate, currentTime, duration, error, togglePlay, toggleRate } =
     useAudioSpark(script, languageCode);
 
+  const ui = getUi(languageCode);
   const langLabel = LANGUAGES.find((l) => l.code === languageCode)?.shortLabel ?? 'EN';
   const progressPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+  const busy = loading || translating;
 
   return (
     <div className="rounded-2xl border-[2.5px] border-[#111] bg-[#DDD6FE] p-4 shadow-[4px_4px_0_#111]">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-2 font-display text-sm sm:text-base font-extrabold">
           <Headphones className="h-4 w-4 text-[#6D28D9]" />
-          <span>Listen to 45s Audio Spark</span>
+          <span>{translating ? ui.preparingAudio : ui.listenAudioSpark}</span>
         </div>
         <span className="rounded-full border-2 border-[#111] bg-white px-2.5 py-0.5 font-mono text-[10px] font-extrabold uppercase">
           Bulbul v4 · {langLabel}
@@ -42,11 +52,11 @@ export function AudioSparkPlayer({ script, languageCode }: AudioSparkPlayerProps
         <button
           type="button"
           onClick={togglePlay}
-          disabled={loading}
+          disabled={busy}
           aria-label={playing ? 'Pause Audio Spark' : 'Play Audio Spark'}
-          className="arcade-btn flex h-12 w-12 shrink-0 items-center justify-center bg-[#FFE866] cursor-pointer"
+          className="arcade-btn flex h-12 w-12 shrink-0 items-center justify-center bg-[#FFE866] cursor-pointer disabled:opacity-60"
         >
-          {loading ? (
+          {busy ? (
             <Loader2 className="h-5 w-5 animate-spin" />
           ) : playing ? (
             <Pause className="h-5 w-5 fill-current" />

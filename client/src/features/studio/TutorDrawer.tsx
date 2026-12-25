@@ -4,23 +4,20 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArcadeBadge } from '../../components/ui/ArcadeBadge';
 import { ArcadeDropdown, type DropdownItem } from '../../components/ui/ArcadeDropdown';
 import { LANGUAGES, TUTOR_MODELS } from '../../config/constants';
+import { getUi } from '../../config/i18n';
+import { sarvamApi } from '../../services/api/sarvamApi';
 import { topicApi } from '../../services/api/topicApi';
 import type { SkillLevel, SupportedLang, TutorMessage, TutorModelId } from '../../types';
 
 interface TutorDrawerProps {
   open: boolean;
   topicTitle: string;
+  displayTopicTitle?: string;
   level: SkillLevel;
   language: SupportedLang;
   prefillQuestion?: string;
   onClose: () => void;
 }
-
-const STARTER_PROMPTS = [
-  'Give me a simpler everyday analogy',
-  'What is the #1 interview trap here?',
-  'Show me a real engineering trade-off',
-];
 
 const MODEL_DROPDOWN_ITEMS: DropdownItem<TutorModelId>[] = TUTOR_MODELS.map((m) => ({
   value: m.id,
@@ -33,26 +30,92 @@ const MODEL_DROPDOWN_ITEMS: DropdownItem<TutorModelId>[] = TUTOR_MODELS.map((m) 
 /**
  * Accuracy-first Inline "Wait, why?" Micro-Tutor with:
  * - Custom BrainArcade Model Switcher (6 live-verified Sarvam v2 chat models)
- * - Clickable follow-up option chips on every assistant reply (pick a chip OR type your own!)
+ * - Automatic live thread translation whenever Comfort Language switches mid-chat
+ *   (e.g. বাংলা → हिन्दी translates existing messages, follow-up prompts, and chips!)
+ * - Localized starter prompts & UI strings across all 8 Indian languages
  * - Full-height bottom sheet on mobile phones, right-hand drawer on tablet/desktop.
  */
 export function TutorDrawer({
   open,
   topicTitle,
+  displayTopicTitle,
   level,
   language,
   prefillQuestion,
   onClose,
 }: TutorDrawerProps) {
+  const ui = getUi(language);
   const [messages, setMessages] = useState<TutorMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [translatingChat, setTranslatingChat] = useState(false);
   const [modelId, setModelId] = useState<TutorModelId>('sarvam-105b');
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const messagesLangRef = useRef<SupportedLang>(language);
+  const messagesRef = useRef<TutorMessage[]>([]);
+  messagesRef.current = messages;
 
+  // Reset thread when switching topics
   useEffect(() => {
     setMessages([]);
+    messagesLangRef.current = language;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [topicTitle]);
+
+  // Translate existing chat history & option chips automatically when Comfort Language changes!
+  useEffect(() => {
+    const prevLang = messagesLangRef.current;
+    if (prevLang === language) return;
+
+    const currentMessages = messagesRef.current;
+    if (currentMessages.length === 0) {
+      messagesLangRef.current = language;
+      return;
+    }
+
+    let cancelled = false;
+    setTranslatingChat(true);
+
+    const payload: string[] = [];
+    currentMessages.forEach((m) => {
+      payload.push(m.content);
+      if (m.followUpQuestion) payload.push(m.followUpQuestion);
+      if (m.options?.length) {
+        m.options.forEach((o) => payload.push(o));
+      }
+    });
+
+    sarvamApi
+      .translate(payload, language, { sourceLang: prevLang, purpose: 'reading' })
+      .then(({ translatedTexts }) => {
+        if (cancelled) return;
+        let cursor = 0;
+        const translatedMessages: TutorMessage[] = currentMessages.map((m) => {
+          const content = translatedTexts[cursor++] || m.content;
+          const followUpQuestion = m.followUpQuestion
+            ? translatedTexts[cursor++] || m.followUpQuestion
+            : undefined;
+          const options = m.options?.length
+            ? m.options.map((o) => translatedTexts[cursor++] || o)
+            : undefined;
+          return { ...m, content, followUpQuestion, options };
+        });
+        messagesLangRef.current = language;
+        setMessages(translatedMessages);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          messagesLangRef.current = language;
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setTranslatingChat(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [language]);
 
   useEffect(() => {
     if (open && prefillQuestion) {
@@ -66,8 +129,9 @@ export function TutorDrawer({
 
   const sendQuestion = async (questionText: string) => {
     const trimmed = questionText.trim();
-    if (!trimmed || sending) return;
+    if (!trimmed || sending || translatingChat) return;
 
+    messagesLangRef.current = language;
     const nextHistory: TutorMessage[] = [...messages, { role: 'user', content: trimmed }];
     setMessages(nextHistory);
     setInput('');
@@ -137,7 +201,7 @@ export function TutorDrawer({
                 <div className="flex items-center gap-2 min-w-0">
                   <MessageCircleQuestion className="h-5 w-5 shrink-0" />
                   <h3 className="font-display text-lg font-extrabold truncate">
-                    “Wait, why?” Tutor
+                    {ui.tutorTitle}
                   </h3>
                 </div>
                 <button
@@ -164,21 +228,27 @@ export function TutorDrawer({
                   menuWidthClass="w-72"
                 />
                 <ArcadeBadge tone="yellow" className="text-[10px] py-1 shrink-0">
-                  Lang: {langLabel}
+                  {langLabel}
                 </ArcadeBadge>
               </div>
             </div>
 
             {/* Chat Thread */}
             <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
+              {translatingChat && (
+                <div className="flex items-center gap-2 rounded-xl border-2 border-[#111] bg-[#DDD6FE] px-3 py-2 font-mono text-xs font-bold shadow-[2px_2px_0_#111]">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                  <span>{ui.translatingChat}</span>
+                </div>
+              )}
+
               {messages.length === 0 && (
                 <div className="rounded-xl border-2 border-dashed border-[#111]/40 bg-white p-4 space-y-3">
                   <p className="text-sm font-medium text-[#222]">
-                    Ask anything about <strong>{topicTitle}</strong> in <strong>{langLabel}</strong>.
-                    Switch models anytime above, tap an option below, or type your own question!
+                    {ui.tutorEmptyPrompt(displayTopicTitle || topicTitle)}
                   </p>
                   <div className="flex flex-wrap gap-1.5">
-                    {STARTER_PROMPTS.map((q) => (
+                    {ui.tutorStarters.map((q) => (
                       <button
                         key={q}
                         type="button"
@@ -224,10 +294,11 @@ export function TutorDrawer({
                       msg.options &&
                       msg.options.length > 0 &&
                       isLatestAssistant &&
-                      !sending && (
+                      !sending &&
+                      !translatingChat && (
                         <div className="pl-1 space-y-1.5">
                           <div className="font-mono text-[10px] font-bold uppercase text-[#555]">
-                            Pick a next step — or type your own below:
+                            {ui.pickNextStep}
                           </div>
                           <div className="flex flex-col gap-1.5">
                             {msg.options.map((opt, optIdx) => (
@@ -251,7 +322,7 @@ export function TutorDrawer({
                 <div className="flex justify-start">
                   <div className="inline-flex items-center gap-2 rounded-2xl border-2 border-[#111] bg-white px-3.5 py-2 text-xs font-mono font-bold shadow-[2px_2px_0_#111]">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    {getModelShortLabel(modelId)} is thinking...
+                    {getModelShortLabel(modelId)} {ui.tutorThinking}
                   </div>
                 </div>
               )}
@@ -267,12 +338,12 @@ export function TutorDrawer({
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Type your own question..."
+                placeholder={ui.typeOwnQuestion}
                 className="arcade-input flex-1 px-3 py-2 text-sm"
               />
               <button
                 type="submit"
-                disabled={sending || !input.trim()}
+                disabled={sending || translatingChat || !input.trim()}
                 aria-label="Send question"
                 className="arcade-btn flex h-11 w-11 shrink-0 items-center justify-center bg-[#FF6B4A] cursor-pointer disabled:opacity-50"
               >

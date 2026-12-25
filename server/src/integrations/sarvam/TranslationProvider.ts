@@ -6,60 +6,96 @@ import { getSarvamClient, mapSarvamError } from './sarvamClient.js';
 
 /**
  * Sarvam Translation adapter implementing `ITranslationProvider` (SRP + OCP).
- * - Uses `mayura:v1` (`modern-colloquial`) for Indian languages (Hindi, Tamil, Telugu, Bengali, Marathi, Kannada).
- * - Uses `sarvam-105b-conversations` for crisp Romanized Hinglish preserving technical terms.
+ * - Uses `mayura:v1` with `classic-colloquial` + `fully-native` (for reading) or
+ *   `spoken-form-in-native` (for TTS audio scripts) across all 6 native Indian languages
+ *   (`hi-IN`, `bn-IN`, `ta-IN`, `te-IN`, `mr-IN`, `kn-IN`) so output is 100% fluent native script
+ *   instead of half-English code-mixed text.
+ * - Uses `sarvam-105b` (`reasoning_effort: "none"`) whenever Hinglish is the source or target.
  */
 export class SarvamTranslationProvider implements ITranslationProvider {
-  async translateTexts(texts: string[], targetLang: SupportedLang): Promise<string[]> {
-    const langMeta = LANGUAGE_CONFIG[targetLang];
-    if (!langMeta || langMeta.translateStrategy === 'none') {
+  async translateTexts(
+    texts: string[],
+    targetLang: SupportedLang,
+    options?: {
+      sourceLang?: SupportedLang;
+      purpose?: 'reading' | 'audio';
+    }
+  ): Promise<string[]> {
+    const sourceLang: SupportedLang = options?.sourceLang ?? 'en-IN';
+    const purpose = options?.purpose ?? 'reading';
+
+    if (sourceLang === targetLang) {
       return texts;
     }
 
-    if (langMeta.translateStrategy === 'hinglish-llm') {
-      return this.translateToHinglish(texts);
+    const targetMeta = LANGUAGE_CONFIG[targetLang];
+    if (!targetMeta) {
+      return texts;
+    }
+
+    // Hinglish is not a native Mayura code, so use Sarvam 105B cleanly
+    if (sourceLang === 'hinglish' || targetLang === 'hinglish') {
+      return this.translateViaLLM(texts, sourceLang, targetLang);
     }
 
     try {
       const client = getSarvamClient();
+      const isNativeIndianTarget = targetLang !== 'en-IN';
+      const outputScript =
+        purpose === 'audio' ? ('spoken-form-in-native' as const) : ('fully-native' as const);
+
       const results = await Promise.all(
         texts.map(async (text) => {
           const trimmed = text.trim();
           if (!trimmed) return text;
+
           const resp = await client.text.translate({
             input: trimmed.slice(0, 950),
-            source_language_code: 'en-IN',
+            source_language_code: sourceLang as never,
             target_language_code: targetLang as never,
             model: SARVAM_MODELS.TRANSLATE,
-            mode: 'modern-colloquial',
+            mode: 'classic-colloquial',
+            ...(isNativeIndianTarget ? { output_script: outputScript } : {}),
           });
           return resp.translated_text || text;
         })
       );
       return results;
     } catch (err) {
-      throw mapSarvamError(err, `Mayura translation (${targetLang})`);
+      throw mapSarvamError(err, `Mayura translation (${sourceLang} -> ${targetLang})`);
     }
   }
 
-  private async translateToHinglish(texts: string[]): Promise<string[]> {
+  private async translateViaLLM(
+    texts: string[],
+    sourceLang: SupportedLang,
+    targetLang: SupportedLang
+  ): Promise<string[]> {
+    const targetMeta = LANGUAGE_CONFIG[targetLang];
+    const instruction =
+      targetLang === 'hinglish'
+        ? 'Translate each string into natural, friendly conversational Hinglish (Roman script, keeping standard technical terms clear in English).'
+        : targetLang === 'en-IN'
+          ? 'Translate each string into clear, natural English.'
+          : `Translate each string into pure, natural, fluent ${targetMeta.label} (${targetMeta.nativeLabel}) written in native script without mixing random English words.`;
+
     try {
       const client = getSarvamClient();
       const response = await client.chat.completionsV2({
-        model: SARVAM_MODELS.CONVERSATIONS,
+        model: SARVAM_MODELS.CURRICULUM,
+        reasoning_effort: 'none',
         messages: [
           {
             role: 'system',
-            content:
-              'Translate each English string into natural, friendly conversational Hinglish (Roman script, keeping technical terms in English). Return ONLY valid JSON: { "translations": ["...", "..."] } with the EXACT same array length.',
+            content: `${instruction} Source language is ${sourceLang}. Return ONLY valid JSON: { "translations": ["...", "..."] } with the EXACT same array length.`,
           },
           {
             role: 'user',
             content: JSON.stringify({ texts }),
           },
         ],
-        temperature: 0.3,
-        max_tokens: 1800,
+        temperature: 0.2,
+        max_tokens: 2200,
         response_format: { type: 'json_object' },
       });
 
@@ -70,7 +106,7 @@ export class SarvamTranslationProvider implements ITranslationProvider {
       }
       return texts;
     } catch (err) {
-      throw mapSarvamError(err, 'Hinglish translation');
+      throw mapSarvamError(err, `LLM translation (${sourceLang} -> ${targetLang})`);
     }
   }
 }

@@ -2,8 +2,13 @@ import { ArrowLeft, BookOpen, CheckSquare, MessageCircleQuestion, Sparkles } fro
 import { useCallback, useEffect, useState } from 'react';
 import { ArcadeButton } from '../../components/ui/ArcadeButton';
 import { LoadingBlock } from '../../components/ui/LoadingBlock';
+import { getUi } from '../../config/i18n';
 import { useApp } from '../../context/AppContext';
-import { useBriefTranslation, useDeepDiveTranslation } from '../../hooks/useTopicTranslation';
+import {
+  useBriefTranslation,
+  useDeepDiveTranslation,
+  useQuizTranslation,
+} from '../../hooks/useTopicTranslation';
 import { progressApi } from '../../services/api/progressApi';
 import { topicApi } from '../../services/api/topicApi';
 import type {
@@ -90,16 +95,23 @@ export function TopicStudioPage({ topicTitle, onBackHome, onOpenTopic }: TopicSt
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [topicTitle, style, loadBrief]);
 
-  const { brief: displayBrief, translating } = useBriefTranslation(
-    topic?.brief,
-    `${topic?.slug ?? topicTitle}::${style}`,
-    user?.preferredLang ?? 'en-IN'
-  );
+  const activeLang = user?.preferredLang ?? 'en-IN';
+  const ui = getUi(activeLang);
+
+  const {
+    title: displayTitle,
+    brief: displayBrief,
+    translating,
+  } = useBriefTranslation(topic?.title ?? topicTitle, topic?.brief, activeLang);
 
   const { deepDive: displayDeepDive, translating: translatingDeepDive } = useDeepDiveTranslation(
-    deepDive,
-    `${topic?.slug ?? topicTitle}::${style}`,
-    user?.preferredLang ?? 'en-IN'
+    deepDive ?? undefined,
+    activeLang
+  );
+
+  const { quiz: displayQuiz, translating: translatingQuiz } = useQuizTranslation(
+    quiz ?? undefined,
+    activeLang
   );
 
   const openDeepDiveTab = async () => {
@@ -184,7 +196,7 @@ export function TopicStudioPage({ topicTitle, onBackHome, onOpenTopic }: TopicSt
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <ArcadeButton variant="white" onClick={onBackHome} className="px-3 py-2 text-xs sm:text-sm">
           <ArrowLeft className="h-4 w-4" />
-          Home Hub
+          {ui.homeHub}
         </ArcadeButton>
 
         <ArcadeButton
@@ -193,7 +205,7 @@ export function TopicStudioPage({ topicTitle, onBackHome, onOpenTopic }: TopicSt
           className="px-3 py-2 text-xs sm:text-sm"
         >
           <MessageCircleQuestion className="h-4 w-4" />
-          Ask “Wait, why?”
+          {ui.askWaitWhy}
         </ArcadeButton>
       </div>
 
@@ -209,7 +221,7 @@ export function TopicStudioPage({ topicTitle, onBackHome, onOpenTopic }: TopicSt
           }`}
         >
           <Sparkles className="h-4 w-4 shrink-0" />
-          <span>60s Brief</span>
+          <span>{ui.tabBrief}</span>
         </button>
 
         <button
@@ -222,7 +234,7 @@ export function TopicStudioPage({ topicTitle, onBackHome, onOpenTopic }: TopicSt
           }`}
         >
           <BookOpen className="h-4 w-4 shrink-0" />
-          <span>Deep Dive</span>
+          <span>{ui.tabDeepDive}</span>
         </button>
 
         <button
@@ -235,7 +247,7 @@ export function TopicStudioPage({ topicTitle, onBackHome, onOpenTopic }: TopicSt
           }`}
         >
           <CheckSquare className="h-4 w-4 shrink-0" />
-          <span>Mastery Quiz</span>
+          <span>{ui.tabQuiz}</span>
         </button>
       </div>
 
@@ -249,10 +261,11 @@ export function TopicStudioPage({ topicTitle, onBackHome, onOpenTopic }: TopicSt
             />
           ) : (
             <VisualBriefView
-              topicTitle={topic?.title ?? topicTitle}
+              topicTitle={displayTitle}
               brief={displayBrief}
+              canonicalRelatedTopics={topic?.brief?.relatedTopics ?? []}
               style={style}
-              languageCode={user.preferredLang}
+              languageCode={activeLang}
               translating={translating}
               onChangeStyle={setStyle}
               onOpenDeepDive={() => void openDeepDiveTab()}
@@ -273,8 +286,9 @@ export function TopicStudioPage({ topicTitle, onBackHome, onOpenTopic }: TopicSt
             />
           ) : (
             <DeepDiveView
-              topicTitle={topic?.title ?? topicTitle}
+              topicTitle={displayTitle}
               deepDive={displayDeepDive}
+              language={activeLang}
               translating={translatingDeepDive}
               onOpenQuiz={() => void openQuizTab()}
               onOpenTutor={handleOpenTutor}
@@ -285,15 +299,17 @@ export function TopicStudioPage({ topicTitle, onBackHome, onOpenTopic }: TopicSt
 
       {tab === 'quiz' && (
         <>
-          {loadingQuiz || !quiz ? (
+          {loadingQuiz || !displayQuiz ? (
             <LoadingBlock
               title={`Generating Scenario Mastery Quiz...`}
               subtitle="Preparing 3 practical scenarios + your Voice Feynman teach-back prompt."
             />
           ) : (
             <MasteryQuizView
-              topicTitle={topic?.title ?? topicTitle}
-              quiz={quiz}
+              topicTitle={displayTitle}
+              quiz={displayQuiz}
+              language={activeLang}
+              translating={translatingQuiz}
               submitting={submittingQuiz}
               onComplete={(payload) => void handleCompleteQuiz(payload)}
             />
@@ -305,8 +321,9 @@ export function TopicStudioPage({ topicTitle, onBackHome, onOpenTopic }: TopicSt
       <TutorDrawer
         open={tutorOpen}
         topicTitle={topic?.title ?? topicTitle}
+        displayTopicTitle={displayTitle}
         level={user.level}
-        language={user.preferredLang}
+        language={activeLang}
         prefillQuestion={tutorPrefill}
         onClose={() => setTutorOpen(false)}
       />
@@ -314,9 +331,11 @@ export function TopicStudioPage({ topicTitle, onBackHome, onOpenTopic }: TopicSt
       {/* ★ MASTERED ★ Stamp Reward Modal */}
       <MasteryStampModal
         open={stampOpen}
-        topicTitle={topic?.title ?? topicTitle}
+        topicTitle={displayTitle}
+        language={activeLang}
         result={completionResult}
-        relatedTopics={topic?.brief?.relatedTopics ?? []}
+        relatedTopics={displayBrief?.relatedTopics ?? []}
+        canonicalRelatedTopics={topic?.brief?.relatedTopics ?? []}
         onClose={() => setStampOpen(false)}
         onGoHome={() => {
           setStampOpen(false);

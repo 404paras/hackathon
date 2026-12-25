@@ -1,6 +1,7 @@
 import { Flame, LogOut, SlidersHorizontal, Sparkles, Zap } from 'lucide-react';
 import { useState } from 'react';
 import { LanguagePicker } from '../../components/ui/LanguagePicker';
+import { getUi } from '../../config/i18n';
 import { useApp } from '../../context/AppContext';
 import { PreferencesModal } from './PreferencesModal';
 
@@ -9,16 +10,17 @@ interface NavbarProps {
 }
 
 /**
- * Responsive sticky Neo-Brutalist top navigation bar.
+ * Responsive fixed Neo-Brutalist top navigation bar.
  * Compact HUD on mobile phones (360px+), expanded badges on tablets and desktops.
  */
 export function Navbar({ onGoHome }: NavbarProps) {
   const { user, changeLanguage, logout } = useApp();
   const [prefsOpen, setPrefsOpen] = useState(false);
+  const ui = getUi(user?.preferredLang);
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b-[2.5px] border-[#111111] bg-[#FFFDF5]/95 backdrop-blur-sm">
+      <header className="fixed top-0 left-0 right-0 z-40 border-b-[2.5px] border-[#111111] bg-[#FFFDF5]/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:px-5 sm:py-3">
           {/* Brand Logo */}
           <button
@@ -59,7 +61,7 @@ export function Navbar({ onGoHome }: NavbarProps) {
                 className="flex h-10 items-center gap-1.5 rounded-xl border-2 border-[#111111] bg-white px-2.5 font-mono text-xs font-bold cursor-pointer shadow-[2px_2px_0_#111] hover:bg-[#FFE866]"
               >
                 <SlidersHorizontal className="h-4 w-4 shrink-0" />
-                <span className="hidden md:inline">Prefs</span>
+                <span className="hidden md:inline">{ui.prefs}</span>
               </button>
 
               {/* Streak Chip */}
@@ -69,7 +71,7 @@ export function Navbar({ onGoHome }: NavbarProps) {
               >
                 <Flame className="h-4 w-4 text-[#FF6B4A] fill-[#FF6B4A]" />
                 <span>{user.streakCount}</span>
-                <span className="hidden lg:inline">days</span>
+                <span className="hidden lg:inline">{ui.days}</span>
               </div>
 
               {/* XP Chip */}

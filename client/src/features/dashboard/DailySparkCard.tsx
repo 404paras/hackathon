@@ -2,10 +2,13 @@ import { Clock, Play, Shuffle, Sparkles } from 'lucide-react';
 import { ArcadeBadge } from '../../components/ui/ArcadeBadge';
 import { ArcadeButton } from '../../components/ui/ArcadeButton';
 import { ArcadeCard } from '../../components/ui/ArcadeCard';
-import type { DailySpark } from '../../types';
+import { getUi } from '../../config/i18n';
+import type { DailySpark, SupportedLang } from '../../types';
 
 interface DailySparkCardProps {
   spark: DailySpark;
+  canonicalTitle: string;
+  language: SupportedLang;
   shuffling: boolean;
   onStart: (topicTitle: string) => void;
   onShuffle: () => void;
@@ -14,17 +17,26 @@ interface DailySparkCardProps {
 /**
  * Hero Daily Spark card on the Home Hub with instant start & AI shuffle.
  */
-export function DailySparkCard({ spark, shuffling, onStart, onShuffle }: DailySparkCardProps) {
+export function DailySparkCard({
+  spark,
+  canonicalTitle,
+  language,
+  shuffling,
+  onStart,
+  onShuffle,
+}: DailySparkCardProps) {
+  const ui = getUi(language);
+
   return (
     <ArcadeCard tone="yellow" className="relative overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <ArcadeBadge tone="ink">
           <Sparkles className="h-3.5 w-3.5" />
-          Today’s Daily Spark
+          {ui.todaysDailySpark}
         </ArcadeBadge>
         <ArcadeBadge tone="white">
           <Clock className="h-3.5 w-3.5" />
-          {spark.estimatedSeconds}s Brief
+          {ui.briefShort}
         </ArcadeBadge>
       </div>
 
@@ -52,11 +64,11 @@ export function DailySparkCard({ spark, shuffling, onStart, onShuffle }: DailySp
       <div className="mt-5 flex flex-col sm:flex-row gap-2.5">
         <ArcadeButton
           variant="coral"
-          onClick={() => onStart(spark.title)}
+          onClick={() => onStart(canonicalTitle)}
           className="sm:flex-1 py-3 text-base"
         >
           <Play className="h-4 w-4 fill-current" />
-          Start 60-Second Brief
+          {ui.start60sBrief}
         </ArcadeButton>
         <ArcadeButton
           variant="white"
@@ -65,7 +77,7 @@ export function DailySparkCard({ spark, shuffling, onStart, onShuffle }: DailySp
           className="sm:w-auto"
         >
           <Shuffle className={`h-4 w-4 ${shuffling ? 'animate-spin' : ''}`} />
-          {shuffling ? 'Sparking...' : 'Shuffle Topic'}
+          {shuffling ? ui.sparking : ui.shuffleTopic}
         </ArcadeButton>
       </div>
     </ArcadeCard>

@@ -1,4 +1,4 @@
-import { SARVAM_MODELS, TUTOR_MODEL_CONFIG } from '../../config/constants.js';
+import { LANGUAGE_CONFIG, SARVAM_MODELS, TUTOR_MODEL_CONFIG } from '../../config/constants.js';
 import type {
   IDailySpark,
   ITopicBrief,
@@ -233,6 +233,14 @@ export class SarvamCurriculumProvider implements ICurriculumProvider {
 
     try {
       const client = getSarvamClient();
+      const langMeta = LANGUAGE_CONFIG[params.language];
+      const langLock =
+        params.language === 'hinglish'
+          ? 'IMPORTANT: Reply strictly in natural Roman-script Hinglish.'
+          : params.language === 'en-IN'
+            ? 'IMPORTANT: Reply strictly in clear English.'
+            : `IMPORTANT: Regardless of any earlier message language in history, reply STRICTLY in pure, fluent ${langMeta.label} (${langMeta.nativeLabel}) native script for "reply", "followUpQuestion", and every item in "options".`;
+
       const response = await client.chat.completionsV2({
         model: meta.sdkModel,
         messages: [
@@ -241,7 +249,10 @@ export class SarvamCurriculumProvider implements ICurriculumProvider {
             role: m.role,
             content: m.content,
           })),
-          { role: 'user', content: params.question },
+          {
+            role: 'user',
+            content: `${params.question}\n\n[${langLock}]`,
+          },
         ],
         temperature: 0.25,
         max_tokens: meta.reasoningEffort === 'low' ? 950 : 480,

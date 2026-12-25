@@ -1,14 +1,17 @@
-import { Award, CheckCircle2, RotateCcw, XCircle } from 'lucide-react';
+import { Award, CheckCircle2, Loader2, RotateCcw, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { ArcadeBadge } from '../../components/ui/ArcadeBadge';
 import { ArcadeButton } from '../../components/ui/ArcadeButton';
 import { ArcadeCard } from '../../components/ui/ArcadeCard';
-import type { TopicQuiz, VoiceGradeResult } from '../../types';
+import { getUi } from '../../config/i18n';
+import type { SupportedLang, TopicQuiz, VoiceGradeResult } from '../../types';
 import { VoiceFeynmanCard } from './VoiceFeynmanCard';
 
 interface MasteryQuizViewProps {
   topicTitle: string;
   quiz: TopicQuiz;
+  language: SupportedLang;
+  translating?: boolean;
   submitting: boolean;
   onComplete: (payload: {
     mcqScore: number;
@@ -23,9 +26,12 @@ interface MasteryQuizViewProps {
 export function MasteryQuizView({
   topicTitle,
   quiz,
+  language,
+  translating = false,
   submitting,
   onComplete,
 }: MasteryQuizViewProps) {
+  const ui = getUi(language);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [voiceResult, setVoiceResult] = useState<VoiceGradeResult | null>(null);
 
@@ -49,16 +55,24 @@ export function MasteryQuizView({
     <div className="space-y-5">
       <ArcadeCard compact tone="yellow" className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <ArcadeBadge tone="ink">Mastery Challenge</ArcadeBadge>
+          <div className="flex flex-wrap items-center gap-2">
+            <ArcadeBadge tone="ink">{ui.masteryChallenge}</ArcadeBadge>
+            {translating && (
+              <ArcadeBadge tone="lavender">
+                <Loader2 className="h-3 w-3 animate-spin" />
+                {ui.translating}
+              </ArcadeBadge>
+            )}
+          </div>
           <h2 className="mt-1 font-display text-xl sm:text-2xl font-extrabold">
-            Prove You Know {topicTitle}
+            {ui.proveYouKnow} {topicTitle}
           </h2>
           <p className="text-xs sm:text-sm text-[#222]">
-            Score 2/{totalQuestions} on scenario MCQs — or nail 7+/10 on Voice Teach-Back — to earn your stamp!
+            {ui.quizPassHint(totalQuestions)}
           </p>
         </div>
         <div className="font-mono text-sm font-extrabold rounded-xl border-2 border-[#111] bg-white px-3 py-1.5 shadow-[2px_2px_0_#111]">
-          {answeredCount}/{totalQuestions} Answered
+          {answeredCount}/{totalQuestions} {ui.answered}
         </div>
       </ArcadeCard>
 
@@ -72,7 +86,7 @@ export function MasteryQuizView({
           return (
             <ArcadeCard key={q.id} tone="white" className="space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <ArcadeBadge tone="white">Scenario 0{qIdx + 1}</ArcadeBadge>
+                <ArcadeBadge tone="white">{ui.scenarioLabel} 0{qIdx + 1}</ArcadeBadge>
                 {hasPicked && (
                   <span
                     className={`inline-flex items-center gap-1 font-mono text-xs font-extrabold ${
@@ -81,11 +95,11 @@ export function MasteryQuizView({
                   >
                     {isCorrect ? (
                       <>
-                        <CheckCircle2 className="h-4 w-4" /> Correct! +25 XP
+                        <CheckCircle2 className="h-4 w-4" /> {ui.correctXp}
                       </>
                     ) : (
                       <>
-                        <XCircle className="h-4 w-4" /> Not quite
+                        <XCircle className="h-4 w-4" /> {ui.notQuite}
                       </>
                     )}
                   </span>
@@ -128,7 +142,7 @@ export function MasteryQuizView({
 
               {hasPicked && (
                 <div className="rounded-xl border-2 border-[#111] bg-[#FFFDF5] p-3 text-xs sm:text-sm text-[#222]">
-                  <strong className="font-mono uppercase text-[11px]">Why: </strong>
+                  <strong className="font-mono uppercase text-[11px]">{ui.whyLabel} </strong>
                   {q.explanation}
                 </div>
               )}
@@ -142,6 +156,7 @@ export function MasteryQuizView({
         topicTitle={topicTitle}
         feynmanPrompt={quiz.feynmanPrompt}
         expectedConcepts={quiz.expectedConcepts}
+        language={language}
         result={voiceResult}
         onGraded={setVoiceResult}
       />
@@ -152,20 +167,17 @@ export function MasteryQuizView({
           <div className="font-display text-lg font-extrabold">
             {allAnswered
               ? willPass
-                ? `🎉 You earned your ★ MASTERED ★ stamp! (${mcqScore}/${totalQuestions} MCQ)`
-                : `Score ${mcqScore}/${totalQuestions} — record a 7+/10 Voice Teach-Back to rescue!`
-              : `Answer all ${totalQuestions} scenarios to claim your stamp`}
+                ? `${ui.earnedStampPrompt} (${mcqScore}/${totalQuestions})`
+                : `${mcqScore}/${totalQuestions} — ${ui.rescueStampPrompt}`
+              : ui.answerAllPrompt(totalQuestions)}
           </div>
-          <p className="text-xs text-[#555]">
-            Voice Teach-Back adds up to +50 bonus XP and counts as a Feynman Mastery rescue.
-          </p>
         </div>
 
         <div className="flex gap-2">
           {allAnswered && !willPass && (
             <ArcadeButton type="button" variant="white" onClick={handleReset}>
               <RotateCcw className="h-4 w-4" />
-              Retry
+              {ui.retry}
             </ArcadeButton>
           )}
           <ArcadeButton
@@ -182,10 +194,10 @@ export function MasteryQuizView({
           >
             <Award className="h-4 w-4" />
             {submitting
-              ? 'Stamping...'
+              ? ui.stamping
               : willPass
-                ? 'Claim ★ MASTERED ★ Stamp'
-                : 'Submit Quiz Attempt'}
+                ? ui.claimStamp
+                : ui.submitQuiz}
           </ArcadeButton>
         </div>
       </ArcadeCard>

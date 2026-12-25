@@ -1,25 +1,35 @@
 import { Award, Mic } from 'lucide-react';
 import { ArcadeBadge } from '../../components/ui/ArcadeBadge';
 import { ArcadeCard } from '../../components/ui/ArcadeCard';
-import type { UserProgress } from '../../types';
+import { getUi } from '../../config/i18n';
+import type { SupportedLang, UserProgress } from '../../types';
 
 interface StampBookProps {
   progress: UserProgress[];
+  canonicalProgress: UserProgress[];
+  language: SupportedLang;
   onSelectTopic: (topicTitle: string) => void;
 }
 
 /**
  * Tactile rubber-stamp trophy shelf displaying all mastered topics.
  */
-export function StampBook({ progress, onSelectTopic }: StampBookProps) {
+export function StampBook({
+  progress,
+  canonicalProgress,
+  language,
+  onSelectTopic,
+}: StampBookProps) {
+  const ui = getUi(language);
+  const canonicalMap = new Map(canonicalProgress.map((p) => [p.id, p.topicTitle]));
   const mastered = progress.filter((p) => p.status === 'mastered');
 
   return (
     <ArcadeCard tone="white">
       <div className="flex items-center justify-between gap-2 mb-4">
         <div>
-          <ArcadeBadge tone="lavender">Stamp Book</ArcadeBadge>
-          <h2 className="mt-1.5 font-display text-xl font-extrabold">Mastered Topics</h2>
+          <ArcadeBadge tone="lavender">{ui.stampBook}</ArcadeBadge>
+          <h2 className="mt-1.5 font-display text-xl font-extrabold">{ui.masteredTopics}</h2>
         </div>
         <div className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#111] bg-[#FFE866] font-mono text-sm font-extrabold shadow-[2px_2px_0_#111]">
           {mastered.length}
@@ -29,17 +39,15 @@ export function StampBook({ progress, onSelectTopic }: StampBookProps) {
       {mastered.length === 0 ? (
         <div className="rounded-xl border-2 border-dashed border-[#111]/40 bg-[#FFFDF5] p-6 text-center">
           <Award className="mx-auto h-8 w-8 text-[#FF6B4A] mb-2" />
-          <p className="font-display font-bold text-sm">Your first stamp is 60 seconds away!</p>
-          <p className="text-xs text-[#555] mt-1">
-            Complete today’s Daily Spark quiz to earn your first ★ MASTERED ★ stamp.
-          </p>
+          <p className="font-display font-bold text-sm">{ui.firstStampAway}</p>
+          <p className="text-xs text-[#555] mt-1">{ui.firstStampHint}</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5">
           {mastered.map((item) => (
             <button
               key={item.id}
-              onClick={() => onSelectTopic(item.topicTitle)}
+              onClick={() => onSelectTopic(canonicalMap.get(item.id) || item.topicTitle)}
               className="flex items-center justify-between gap-3 rounded-xl border-2 border-[#111] bg-[#FFFDF5] p-3 text-left cursor-pointer transition hover:bg-[#A7F3D0]/40 shadow-[2px_2px_0_#111]"
             >
               <div className="min-w-0">
@@ -59,7 +67,7 @@ export function StampBook({ progress, onSelectTopic }: StampBookProps) {
                 </div>
               </div>
               <span className="shrink-0 -rotate-3 rounded-lg border-2 border-[#047857] bg-[#A7F3D0] px-2 py-1 font-mono text-[10px] font-extrabold text-[#047857]">
-                ★ STAMPED
+                {ui.stamped}
               </span>
             </button>
           ))}

@@ -7,6 +7,8 @@ export const ttsRequestSchema = z.object({
 });
 
 export const translateRequestSchema = z.object({
-  texts: z.array(z.string().max(1800)).min(1).max(30),
+  texts: z.array(z.string().max(1800)).min(1).max(50),
   targetLang: supportedLangEnum,
+  sourceLang: supportedLangEnum.optional().default('en-IN'),
+  purpose: z.enum(['reading', 'audio']).optional().default('reading'),
 });

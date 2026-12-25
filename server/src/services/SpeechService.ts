@@ -47,8 +47,12 @@ export class SpeechService {
     });
   }
 
-  async translateTexts(texts: string[], targetLang: SupportedLang): Promise<{ translatedTexts: string[] }> {
-    const translatedTexts = await this.translationAI.translateTexts(texts, targetLang);
+  async translateTexts(
+    texts: string[],
+    targetLang: SupportedLang,
+    options?: { sourceLang?: SupportedLang; purpose?: 'reading' | 'audio' }
+  ): Promise<{ translatedTexts: string[] }> {
+    const translatedTexts = await this.translationAI.translateTexts(texts, targetLang, options);
     return { translatedTexts };
   }
 }

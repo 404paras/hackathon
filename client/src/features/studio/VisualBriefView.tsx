@@ -3,6 +3,7 @@ import { ArcadeBadge } from '../../components/ui/ArcadeBadge';
 import { ArcadeButton } from '../../components/ui/ArcadeButton';
 import { ArcadeCard } from '../../components/ui/ArcadeCard';
 import { LEARNING_STYLES } from '../../config/constants';
+import { getUi } from '../../config/i18n';
 import type { LearningStyle, SupportedLang, TopicBrief } from '../../types';
 import { AudioSparkPlayer } from './AudioSparkPlayer';
 import { DiagramRenderer } from './DiagramRenderer';
@@ -10,6 +11,7 @@ import { DiagramRenderer } from './DiagramRenderer';
 interface VisualBriefViewProps {
   topicTitle: string;
   brief: TopicBrief;
+  canonicalRelatedTopics: string[];
   style: LearningStyle;
   languageCode: SupportedLang;
   translating: boolean;
@@ -27,6 +29,7 @@ interface VisualBriefViewProps {
 export function VisualBriefView({
   topicTitle,
   brief,
+  canonicalRelatedTopics,
   style,
   languageCode,
   translating,
@@ -36,17 +39,19 @@ export function VisualBriefView({
   onOpenTutor,
   onSelectRelated,
 }: VisualBriefViewProps) {
+  const ui = getUi(languageCode);
+
   return (
     <div className="space-y-5 pb-24 sm:pb-4">
       {/* Header + Learning Style Toggle */}
       <ArcadeCard tone="white">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div className="flex flex-wrap items-center gap-2">
-            <ArcadeBadge tone="yellow">60-Second Visual Brief</ArcadeBadge>
+            <ArcadeBadge tone="yellow">{ui.visualBriefBadge}</ArcadeBadge>
             {translating && (
               <ArcadeBadge tone="lavender">
                 <Loader2 className="h-3 w-3 animate-spin" />
-                Translating via Sarvam...
+                {ui.translating}
               </ArcadeBadge>
             )}
           </div>
@@ -77,24 +82,28 @@ export function VisualBriefView({
       </ArcadeCard>
 
       {/* Bulbul v4 Audio Spark Player */}
-      <AudioSparkPlayer script={brief.audioScript} languageCode={languageCode} />
+      <AudioSparkPlayer
+        script={brief.audioScript}
+        languageCode={languageCode}
+        translating={translating}
+      />
 
       {/* Core Visual Analogy */}
       <ArcadeCard tone="yellow">
         <div className="flex items-center justify-between gap-2 mb-2">
           <ArcadeBadge tone="ink">
             <Lightbulb className="h-3.5 w-3.5" />
-            Core Analogy
+            {ui.coreAnalogy}
           </ArcadeBadge>
           <button
             type="button"
             onClick={() =>
-              onOpenTutor(`Wait, why does "${brief.analogyTitle}" explain ${topicTitle}?`)
+              onOpenTutor(`${brief.analogyTitle} — ${topicTitle}?`)
             }
             className="inline-flex items-center gap-1 rounded-lg border-2 border-[#111] bg-white px-2.5 py-1 font-mono text-[11px] font-bold cursor-pointer hover:bg-[#DDD6FE]"
           >
             <HelpCircle className="h-3.5 w-3.5" />
-            Wait, why?
+            {ui.waitWhy}
           </button>
         </div>
         <h2 className="font-display text-xl sm:text-2xl font-extrabold">{brief.analogyTitle}</h2>
@@ -102,14 +111,14 @@ export function VisualBriefView({
       </ArcadeCard>
 
       {/* Interactive Concept Diagram */}
-      <DiagramRenderer diagram={brief.diagram} />
+      <DiagramRenderer diagram={brief.diagram} language={languageCode} />
 
       {/* Real-World Hook */}
       <ArcadeCard tone="mint">
         <div className="flex items-center gap-2 mb-2">
           <ArcadeBadge tone="white">
             <Flame className="h-3.5 w-3.5 text-[#FF6B4A]" />
-            Why It Matters in the Real World
+            {ui.realWorldTitle}
           </ArcadeBadge>
         </div>
         <p className="text-sm sm:text-base font-medium leading-relaxed text-[#111]">
@@ -122,14 +131,14 @@ export function VisualBriefView({
         <ArcadeCard compact tone="white">
           <div className="flex items-center gap-1.5 font-mono text-xs font-bold uppercase text-[#555] mb-2">
             <Sparkles className="h-3.5 w-3.5 text-[#FF6B4A]" />
-            Connected Rabbit Holes
+            {ui.connectedTopics}
           </div>
           <div className="flex flex-wrap gap-2">
-            {brief.relatedTopics.map((rel) => (
+            {brief.relatedTopics.map((rel, idx) => (
               <button
-                key={rel}
+                key={`${canonicalRelatedTopics[idx] || rel}-${idx}`}
                 type="button"
-                onClick={() => onSelectRelated(rel)}
+                onClick={() => onSelectRelated(canonicalRelatedTopics[idx] || rel)}
                 className="rounded-xl border-2 border-[#111] bg-[#FFFDF5] px-3 py-1.5 text-xs sm:text-sm font-bold cursor-pointer hover:bg-[#FFE866] shadow-[2px_2px_0_#111]"
               >
                 {rel} →
@@ -144,21 +153,19 @@ export function VisualBriefView({
         <div className="mx-auto max-w-4xl sm:arcade-card sm:bg-white sm:p-5">
           <div className="hidden sm:flex items-center justify-between gap-2 mb-3">
             <div>
-              <h3 className="font-display text-lg font-extrabold">Ready for the next move?</h3>
-              <p className="text-xs text-[#555]">
-                Go deeper with a step-by-step walkthrough, or jump straight into the Mastery Quiz for your stamp.
-              </p>
+              <h3 className="font-display text-lg font-extrabold">{ui.readyNextMove}</h3>
+              <p className="text-xs text-[#555]">{ui.readyNextMoveDesc}</p>
             </div>
-            <ArcadeBadge tone="coral">Decision Point</ArcadeBadge>
+            <ArcadeBadge tone="coral">{ui.decisionPoint}</ArcadeBadge>
           </div>
           <div className="grid grid-cols-2 gap-2.5">
             <ArcadeButton variant="yellow" fullWidth onClick={onOpenDeepDive}>
               <BookOpen className="h-4 w-4 shrink-0" />
-              <span>Study in Full</span>
+              <span>{ui.studyInFull}</span>
             </ArcadeButton>
             <ArcadeButton variant="coral" fullWidth onClick={onOpenQuiz}>
               <CheckSquare className="h-4 w-4 shrink-0" />
-              <span>Mastery Quiz</span>
+              <span>{ui.masteryQuiz}</span>
             </ArcadeButton>
           </div>
         </div>

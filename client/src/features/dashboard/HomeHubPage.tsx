@@ -5,7 +5,9 @@ import { ArcadeButton } from '../../components/ui/ArcadeButton';
 import { ArcadeCard } from '../../components/ui/ArcadeCard';
 import { LoadingBlock } from '../../components/ui/LoadingBlock';
 import { QUICK_TOPIC_SUGGESTIONS } from '../../config/constants';
+import { getUi } from '../../config/i18n';
 import { useApp } from '../../context/AppContext';
+import { useDashboardTranslation } from '../../hooks/useTopicTranslation';
 import { useVoiceRecorder } from '../../hooks/useVoiceRecorder';
 import { authApi } from '../../services/api/authApi';
 import { sarvamApi } from '../../services/api/sarvamApi';
@@ -47,7 +49,15 @@ export function HomeHubPage({ onOpenTopic }: HomeHubPageProps) {
     }
   });
 
-  if (!user || !dashboard) {
+  const activeLang = user?.preferredLang ?? 'en-IN';
+  const ui = getUi(activeLang);
+  const {
+    dashboard: displayDashboard,
+    quickTopics: displayQuickTopics,
+    translating: translatingHub,
+  } = useDashboardTranslation(dashboard, QUICK_TOPIC_SUGGESTIONS, activeLang);
+
+  if (!user || !dashboard || !displayDashboard) {
     return (
       <main className="mx-auto max-w-6xl px-3 py-8 sm:px-5">
         <LoadingBlock
@@ -101,11 +111,14 @@ export function HomeHubPage({ onOpenTopic }: HomeHubPageProps) {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="font-mono text-xs font-bold uppercase tracking-wider text-[#555]">
-            Welcome back, {user.name} · {user.level}
+            {ui.welcomeBack}, {user.name} · {user.level}
           </p>
-          <h2 className="font-display text-2xl sm:text-3xl font-extrabold">
-            Ready to earn a new stamp?
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-display text-2xl sm:text-3xl font-extrabold">
+              {ui.readyForStamp}
+            </h2>
+            {translatingHub && <ArcadeBadge tone="lavender">{ui.translating}</ArcadeBadge>}
+          </div>
         </div>
 
         {user.isDemo && (
@@ -116,7 +129,7 @@ export function HomeHubPage({ onOpenTopic }: HomeHubPageProps) {
             className="self-start sm:self-auto text-xs px-3 py-2"
           >
             <RotateCcw className={`h-3.5 w-3.5 ${resettingDemo ? 'animate-spin' : ''}`} />
-            Reset Demo State
+            {ui.resetDemo}
           </ArcadeButton>
         )}
       </div>
@@ -127,36 +140,36 @@ export function HomeHubPage({ onOpenTopic }: HomeHubPageProps) {
           <Flame className="h-6 w-6 shrink-0 text-[#FF6B4A] fill-[#FF6B4A]" />
           <div>
             <div className="font-display text-xl font-extrabold leading-none">
-              {dashboard.stats.streakCount}d
+              {displayDashboard.stats.streakCount}d
             </div>
-            <div className="font-mono text-[10px] font-bold uppercase text-[#444]">Streak</div>
+            <div className="font-mono text-[10px] font-bold uppercase text-[#444]">{ui.streak}</div>
           </div>
         </ArcadeCard>
         <ArcadeCard compact tone="mint" className="flex items-center gap-3">
           <Zap className="h-6 w-6 shrink-0 text-[#111] fill-[#FFE866]" />
           <div>
             <div className="font-display text-xl font-extrabold leading-none">
-              {dashboard.stats.totalXp}
+              {displayDashboard.stats.totalXp}
             </div>
-            <div className="font-mono text-[10px] font-bold uppercase text-[#444]">Total XP</div>
+            <div className="font-mono text-[10px] font-bold uppercase text-[#444]">{ui.totalXp}</div>
           </div>
         </ArcadeCard>
         <ArcadeCard compact tone="lavender" className="flex items-center gap-3">
           <Award className="h-6 w-6 shrink-0 text-[#6D28D9]" />
           <div>
             <div className="font-display text-xl font-extrabold leading-none">
-              {dashboard.stats.masteredCount}
+              {displayDashboard.stats.masteredCount}
             </div>
-            <div className="font-mono text-[10px] font-bold uppercase text-[#444]">Mastered</div>
+            <div className="font-mono text-[10px] font-bold uppercase text-[#444]">{ui.mastered}</div>
           </div>
         </ArcadeCard>
         <ArcadeCard compact tone="white" className="flex items-center gap-3">
           <Target className="h-6 w-6 shrink-0 text-[#047857]" />
           <div>
             <div className="font-display text-xl font-extrabold leading-none">
-              {dashboard.stats.quizAccuracy}%
+              {displayDashboard.stats.quizAccuracy}%
             </div>
-            <div className="font-mono text-[10px] font-bold uppercase text-[#444]">Accuracy</div>
+            <div className="font-mono text-[10px] font-bold uppercase text-[#444]">{ui.accuracy}</div>
           </div>
         </ArcadeCard>
       </div>
@@ -166,7 +179,9 @@ export function HomeHubPage({ onOpenTopic }: HomeHubPageProps) {
         <div className="lg:col-span-8 space-y-6">
           {/* Hero Daily Spark */}
           <DailySparkCard
-            spark={dashboard.dailySpark}
+            spark={displayDashboard.dailySpark}
+            canonicalTitle={dashboard.dailySpark.title}
+            language={activeLang}
             shuffling={shuffling}
             onStart={onOpenTopic}
             onShuffle={handleShuffle}
@@ -175,9 +190,9 @@ export function HomeHubPage({ onOpenTopic }: HomeHubPageProps) {
           {/* Custom Topic + 🎤 Voice Search Bar */}
           <ArcadeCard tone="white">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <ArcadeBadge tone="coral">Explore Anything</ArcadeBadge>
+              <ArcadeBadge tone="coral">{ui.exploreAnything}</ArcadeBadge>
               <span className="font-mono text-[11px] font-bold text-[#555]">
-                Type or speak in English / Hinglish (Saaras v4)
+                {ui.voiceSearchHint}
               </span>
             </div>
 
@@ -188,7 +203,7 @@ export function HomeHubPage({ onOpenTopic }: HomeHubPageProps) {
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Ask any topic — e.g., How does Raft Consensus work?"
+                  placeholder={ui.searchPlaceholder}
                   className="arcade-input w-full pl-10 pr-3.5 py-2.5 text-sm sm:text-base"
                 />
               </div>
@@ -199,7 +214,7 @@ export function HomeHubPage({ onOpenTopic }: HomeHubPageProps) {
                   variant={voice.recording ? 'coral' : 'lavender'}
                   onClick={voice.recording ? voice.stopRecording : voice.startRecording}
                   disabled={transcribingVoice}
-                  title="Speak any topic in English or Hinglish"
+                  title={ui.voiceSearchHint}
                   className="shrink-0"
                 >
                   {voice.recording ? (
@@ -211,14 +226,14 @@ export function HomeHubPage({ onOpenTopic }: HomeHubPageProps) {
                     <>
                       <Mic className="h-4 w-4" />
                       <span className="sm:hidden lg:inline">
-                        {transcribingVoice ? 'Listening...' : 'Speak'}
+                        {transcribingVoice ? ui.listening : ui.speak}
                       </span>
                     </>
                   )}
                 </ArcadeButton>
 
                 <ArcadeButton type="submit" variant="ink" className="flex-1 sm:flex-none">
-                  Learn It →
+                  {ui.learnIt}
                 </ArcadeButton>
               </div>
             </form>
@@ -228,14 +243,14 @@ export function HomeHubPage({ onOpenTopic }: HomeHubPageProps) {
             )}
 
             <div className="mt-3 flex flex-wrap gap-1.5">
-              {QUICK_TOPIC_SUGGESTIONS.map((topic) => (
+              {displayQuickTopics.map((label, idx) => (
                 <button
-                  key={topic}
+                  key={QUICK_TOPIC_SUGGESTIONS[idx]}
                   type="button"
-                  onClick={() => onOpenTopic(topic)}
+                  onClick={() => onOpenTopic(QUICK_TOPIC_SUGGESTIONS[idx])}
                   className="rounded-lg border-2 border-[#111] bg-[#FFFDF5] px-2.5 py-1 text-xs font-bold cursor-pointer hover:bg-[#FFE866] transition"
                 >
-                  {topic}
+                  {label}
                 </button>
               ))}
             </div>
@@ -243,15 +258,22 @@ export function HomeHubPage({ onOpenTopic }: HomeHubPageProps) {
 
           {/* Interactive Skill Map */}
           <SkillMap
-            nodes={dashboard.skillMap.nodes}
+            nodes={displayDashboard.skillMap.nodes}
+            canonicalTitles={dashboard.skillMap.nodes.map((n) => n.title)}
             fieldOfStudy={user.fieldOfStudy}
+            language={activeLang}
             onSelectTopic={onOpenTopic}
           />
         </div>
 
         {/* Right Rail: Stamp Book */}
         <div className="lg:col-span-4 space-y-6">
-          <StampBook progress={dashboard.progress} onSelectTopic={onOpenTopic} />
+          <StampBook
+            progress={displayDashboard.progress}
+            canonicalProgress={dashboard.progress}
+            language={activeLang}
+            onSelectTopic={onOpenTopic}
+          />
         </div>
       </div>
     </main>
