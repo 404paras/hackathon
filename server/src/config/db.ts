@@ -21,7 +21,8 @@ export async function connectDatabase(): Promise<DatabaseMode> {
       serverSelectionTimeoutMS: 6000,
     });
     activeDbMode = 'mongodb';
-    console.log('[DB] Connected to MongoDB successfully.');
+    const dbName = mongoose.connection.db?.databaseName ?? 'unknown';
+    console.log(`[DB] Connected to MongoDB successfully (db: ${dbName}).`);
     return activeDbMode;
   } catch (err) {
     console.error('[DB] MongoDB connection failed — falling back to in-memory store:', (err as Error).message);
