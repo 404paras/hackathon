@@ -21,7 +21,7 @@ export function createApp(container: AppContainer) {
 
   app.use(
     helmet({
-      crossOriginResourcePolicy: { policy: 'same-site' },
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
     })
   );
 
