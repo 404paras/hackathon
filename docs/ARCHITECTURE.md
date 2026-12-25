@@ -1,7 +1,7 @@
 # BrainArcade — System Architecture
 
-> **Stack:** MERN + TypeScript (`React 19 + Vite + Tailwind CSS v4 + Framer Motion` · `Node.js + Express + Mongoose + Zod + sarvamai@1.1.25`)  
-> **Design Principles:** Clean layered architecture following **SOLID** principles with strict TypeScript (zero `any`).
+> **Stack:** MERN + TypeScript (`React 19 + Vite + Tailwind CSS v4 + Framer Motion` · `Node.js + Express + Mongoose + Multer v2 + Zod + Helmet + Rate-Limit + Vitest + sarvamai@1.1.25`)  
+> **Design Principles:** Clean layered architecture following **SOLID** principles, strict TypeScript (zero `any`), defense-in-depth security, and mobile/tablet/desktop responsiveness.
 
 ---
 
@@ -9,16 +9,19 @@
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│  React Client (Mobile 360px+ · Tablet 640px+ · Desktop 1024px+)             │
-│  Onboarding · Home Hub (Daily Spark + Voice Search + Skill Map)             │
-│  Topic Studio (60s Brief + Interactive Diagram + Audio Spark + Deep Dive    │
-│               + "Wait, why?" Tutor Drawer + Mastery Quiz + Voice Feynman)   │
+│  React 19 SPA with History API URL Routing (`useAppRouter.ts`)              │
+│  `/` Home Hub · `/paths` Explore & Regenerate · `/paths/:id` Track Syllabus │
+│  `/topic/:title` Topic Studio (Brief, Simulator, Deep Dive 1x-2x Audio,     │
+│      5 Arcade Mini-Games, Study Zine PNG, Dynamic 3-10 MCQ + Voice Quiz,    │
+│      6-Model Tutor Drawer) · `/settings` Profile, Language/Quiz & BYOK Key  │
 └───────────────────────────────┬─────────────────────────────────────────────┘
-                                │ REST JSON / multipart/form-data (`/api/*`)
+                                │ REST JSON / multipart/form-data (`credentials: 'include'`)
                                 ▼
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│  Express API Gateway (`server/src/app.ts`)                                  │
-│  Routes (`routes/`) ─▶ Zod Middleware (`validators/`, `middleware/`)        │
+│  Hardened Express API Gateway (`server/src/app.ts`)                         │
+│  Helmet · Strict CLIENT_URL CORS · 100kb JSON cap · Tiered Rate Limiters    │
+│  HMAC-SHA256 `ba_session` Auth · AES-256-GCM `ba_byok` ALS Key Context      │
+│  Zod Request Validators (`validators/`) · Multer v2 Strict Audio Filter     │
 └───────────────────────────────┬─────────────────────────────────────────────┘
                                 │
                                 ▼
@@ -32,12 +35,12 @@
                 ▼                                       ▼
 ┌────────────────────────────────────┐   ┌────────────────────────────────────┐
 │  Segregated Repositories (LSP)     │   │  Segregated Sarvam Providers (ISP) │
-│  IUserRepository                   │   │  ICurriculumProvider (`105b`,      │
-│  ITopicRepository                  │   │    `105b-conversations`)           │
+│  IUserRepository                   │   │  ICurriculumProvider (`sarvam-105b`│
+│  ITopicRepository                  │   │    + 6 Tutor v2 models)            │
 │  IProgressRepository               │   │  ISpeechProvider (`bulbul:v4-flash`│
 │                                    │   │    MP3 TTS, `saaras:v4` codemix)   │
 │  Implementations:                  │   │  ITranslationProvider (`mayura:v1` │
-│  • MongoRepositories (MongoDB)     │   │    + Hinglish adapter)             │
+│  • MongoRepositories (Atlas)       │   │    pure native + Hinglish adapter) │
 │  • MemoryRepositories (fallback)   │   │                                    │
 └────────────────────────────────────┘   └────────────────────────────────────┘
 ```
@@ -48,29 +51,33 @@
 
 | Principle | Implementation in BrainArcade |
 | --- | --- |
-| **S — Single Responsibility** | Every backend layer has one strict job: `routes/` map HTTP paths, `validators/` enforce Zod contracts, `controllers/` handle `req`/`res`, `services/` run business logic, `repositories/` handle persistence, and `integrations/sarvam/` encapsulate Sarvam SDK calls. On the frontend, custom hooks (`useAudioSpark`, `useVoiceRecorder`, `useTopicTranslation`) isolate browser media & caching concerns from UI components. |
-| **O — Open/Closed** | Languages, Sarvam model IDs, TTS speaker overrides, XP/Streak scoring rules, and preset topic skills live in declarative registries (`server/src/config/constants.ts`, `client/src/config/constants.ts`). Adding a new Indian language or learning style requires adding a single config entry without modifying service logic. |
-| **L — Liskov Substitution** | `MongoUserRepository`/`MemoryUserRepository`, `MongoTopicRepository`/`MemoryTopicRepository`, and `MongoProgressRepository`/`MemoryProgressRepository` implement identical interfaces (`repositories/interfaces.ts`). Services work identically against MongoDB Atlas or local in-memory storage. |
-| **I — Interface Segregation** | Sarvam AI capabilities are split into three focused contracts (`ICurriculumProvider`, `ISpeechProvider`, `ITranslationProvider`) rather than one bloated `SarvamService`. For example, `TutorService` only depends on `ICurriculumProvider`. |
-| **D — Dependency Inversion** | All services receive interfaces via constructor injection and are assembled in one composition root (`server/src/container.ts`), keeping business logic decoupled from Mongoose and the `sarvamai` SDK. |
+| **S — Single Responsibility** | Every backend layer has one strict job: `routes/` map HTTP paths, `middleware/` enforce auth/rate limits/redaction, `validators/` enforce Zod contracts, `controllers/` handle `req`/`res`, `services/` run business logic, `repositories/` handle persistence, and `integrations/sarvam/` encapsulate Sarvam SDK calls. On the frontend, custom hooks (`useAppRouter`, `useAudioSpark`, `useVoiceRecorder`, `useTopicTranslation`, `useGameSfx`) isolate routing, audio, and caching from UI components. |
+| **O — Open/Closed** | Languages, Sarvam model IDs, TTS speaker overrides, dynamic MCQ thresholds (`getMinMcqToPass`), XP/Streak scoring rules, and preset skills live in declarative registries (`server/src/config/constants.ts`, `client/src/config/constants.ts`). |
+| **L — Liskov Substitution** | `MongoUserRepository`/`MemoryUserRepository`, `MongoTopicRepository`/`MemoryTopicRepository`, and `MongoProgressRepository`/`MemoryProgressRepository` implement identical interfaces (`repositories/interfaces.ts`). |
+| **I — Interface Segregation** | Sarvam AI capabilities are split into three focused contracts (`ICurriculumProvider`, `ISpeechProvider`, `ITranslationProvider`) rather than one monolithic service. |
+| **D — Dependency Inversion** | All services receive interfaces via constructor injection and are assembled in one composition root (`server/src/container.ts`), enabling clean unit tests (`33/33` Vitest passing). |
 
 ---
 
-## 3. Five Sarvam AI Models in Action
+## 3. Nine Sarvam AI Models in Action
 
-| Sarvam Model | Endpoint / Provider | Role in BrainArcade |
+| Sarvam Model | Provider | Role in BrainArcade |
 | --- | --- | --- |
-| **`sarvam-105b`** | `SarvamCurriculumProvider` (`reasoning_effort: "none"`, `response_format: { type: "json_object" }`) | Generates Daily Sparks, 60-Second Visual Briefs with typed `IConceptDiagram` JSON, 4-Step Deep Dives, Scenario Mastery Quizzes, and Voice Feynman conceptual grading (0–10). |
-| **`sarvam-105b-conversations`** | `SarvamCurriculumProvider` | Powers the low-latency (~0.6s) inline *"Wait, why?"* Micro-Tutor in English, Hinglish, or regional Indian languages, and serves as a fallback for structured JSON generation. |
-| **`bulbul:v4-flash`** | `SarvamSpeechProvider` (`output_audio_codec: "mp3"`) | Synthesizes crisp, natural 30–45 second Indian-accent Audio Sparks (~60–120 KB MP3) matching the learner's selected language. |
-| **`saaras:v4`** | `SarvamSpeechProvider` (`mode: "codemix"`) | Transcribes up to 25-second WebM/MP4 voice recordings in mixed English/Hinglish/regional languages for both **Voice Feynman Teach-Back** and **Home Hub Voice Topic Search**. |
-| **`mayura:v1`** | `SarvamTranslationProvider` (`mode: "modern-colloquial"`) | Translates Visual Briefs cleanly into Hindi, Tamil, Telugu, Bengali, Marathi, and Kannada while preserving technical terminology. |
+| **`sarvam-105b`** | `SarvamCurriculumProvider` | Generates 3-Track Learning Paths, Daily Sparks, 60s Visual Briefs + interactive `IConceptDiagram`, dynamic 3–6 Step Deep Dives, 5 Arcade Mini-Games, Study Zine comics, dynamic 3–10 MCQs, Hinglish adaptation, and Voice Feynman grading. |
+| **`sarvam-105b-think`** | `SarvamCurriculumProvider` | Deep step-by-step reasoning mode inside the inline Micro-Tutor. |
+| **`sarvam-105b-conversations`** | `SarvamCurriculumProvider` | Ultra-fast low-latency default for the *"Wait, why?"* Micro-Tutor. |
+| **`deepseekv4.1-flash-1214`** | `SarvamCurriculumProvider` | Selectable fast coding/math tutor model. |
+| **`gemma4`** | `SarvamCurriculumProvider` | Selectable concise conceptual tutor model. |
+| **`qwen38-27b`** | `SarvamCurriculumProvider` | Selectable structured analytical tutor model. |
+| **`bulbul:v4-flash`** | `SarvamSpeechProvider` | Synthesizes crisp Indian-accent MP3 narration for Visual Briefs & Deep Dive steps (`1x`–`2x` playback with Auto-Next). |
+| **`saaras:v4`** | `SarvamSpeechProvider` | Transcribes WebM/MP4 voice recordings in `codemix` mode for Voice Feynman Teach-Back and Voice Topic Search. |
+| **`mayura:v1`** | `SarvamTranslationProvider` | Pure native script translation across Hindi, Tamil, Telugu, Bengali, Marathi, and Kannada. |
 
 ---
 
-## 4. Key Architectural Decisions
+## 4. Security & Architectural Highlights
 
-1. **Typed Interactive `IConceptDiagram` over Raw Mermaid Strings:** LLM-generated Mermaid text can occasionally break syntax. Instead, `sarvam-105b` outputs a strongly typed `IConceptDiagram` (`layout: 'flow' | 'cycle' | 'compare'`, clickable `nodes[]`, `edges[]`), rendered by `DiagramRenderer.tsx` into a responsive, interactive Neo-Brutalist diagram (vertical tap-to-inspect flow on phones, horizontal/cycle layout on tablet & desktop).
-2. **Cache-First Topic Generation:** Every generated Brief, Deep Dive, and Quiz is cached in MongoDB keyed by `(slug, level, style)` so repeat views and Demo Persona topics load instantaneously.
-3. **25-Second Voice Recording Cap:** `useVoiceRecorder.ts` supports Chrome/Firefox (`audio/webm`) and Safari (`audio/mp4`) with an automatic 25-second cap so recordings always stay cleanly inside `saaras:v4`'s 30-second REST transcription limit.
-4. **Mobile-First, Tablet-Native Responsiveness:** Verified at `375px`, `768px`, and `1280px` with zero horizontal scroll, `>= 44px` touch targets, sticky mobile Decision Bar on Visual Briefs, and a full-height slide-up mobile sheet for `TutorDrawer`.
+1. **Defense-in-Depth Auth & Zero Secret Leakage:** Signed `HttpOnly` `ba_session` cookies (HMAC-SHA256), strict ownership guards (`requireParamOwnership` / `requireBodyUserOwnership`) preventing IDOR, `helmet` security headers, strict `CLIENT_URL` CORS (`403 CORS_FORBIDDEN`), tiered `express-rate-limit` policies, `multer` v2 strict audio MIME/extension filtering (`5MB`), and log/error redaction (`logRedactor.ts`) so env vars, paths, or vendor credentials are never exposed.
+2. **Encrypted BYOK Sarvam Key Vault (`keyVault.ts`):** If the shared server key is ever down or rate-limited, learners can add their own Sarvam API key under `/settings?tab=aiKey`. Keys are live-tested before acceptance, encrypted with **AES-256-GCM** (AAD-bound to `userId` + canonical base64url check) alongside a **SHA-256** fingerprint inside an `HttpOnly` `ba_byok` cookie, and scoped per-request via Node `AsyncLocalStorage` (`runWithSarvamApiKey`).
+3. **Pure HiDPI HTML5 `<canvas>` PNG Exports:** Both the **3-Theme Shareable Learner Card Studio** (`profileCardCanvas.ts`) and **Study Zine Comic PNG Exporter** (`exportZinePng.ts`) render directly on HiDPI `<canvas>` (avoiding `html2canvas` Tailwind v4 `oklch()` issues).
+4. **Daily Spark Streak Gating & Multi-Track Paths:** Completing Today's Daily Spark strictly drives the Daily Streak, while learners freely inspect (`/paths/:id`), switch, or regenerate (`/paths`) 3 tailored sequential Learning Paths without losing earned XP, Streaks, or Mastery Seals.
