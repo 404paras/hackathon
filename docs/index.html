@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BrainArcade — Learn Any New Skill in 60 Seconds | Powered by Sarvam AI</title>
+  <meta name="description" content="BrainArcade is an AI-native creative learning arcade built for the Sarvam Year-End Hackathon (Resolution 04: Learn a New Skill). Visual Briefs, 60s Audio Sparks, Indian Languages, and Voice Feynman Quizzes." />
+  <meta property="og:title" content="BrainArcade — AI-Native Learning Arcade powered by Sarvam AI" />
+  <meta property="og:description" content="60-second Visual Briefs, Audio Sparks (Bulbul v4 Flash), Hinglish & Indian Languages (Mayura), and Voice Teach-It-Back Quizzes (Saaras v4)." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #FFFDF5;
+      --surface: #FFFFFF;
+      --yellow: #FFE866;
+      --coral: #FF6B4A;
+      --coral-soft: #FFE1D9;
+      --mint: #A7F3D0;
+      --mint-dark: #047857;
+      --lavender: #DDD6FE;
+      --lavender-dark: #6D28D9;
+      --ink: #111111;
+      --muted: #454545;
+      --border: 2.5px solid #111111;
+      --shadow: 5px 5px 0px #111111;
+      --shadow-sm: 3px 3px 0px #111111;
+      --shadow-lg: 8px 8px 0px #111111;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(to right, rgba(17,17,17,0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(17,17,17,0.055) 1px, transparent 1px);
+      background-size: 28px 28px;
+      color: var(--ink);
+      font-family: 'DM Sans', system-ui, sans-serif;
+      line-height: 1.55;
+      overflow-x: hidden;
+    }
+
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Typography */
+    h1, h2, h3, h4 {
+      font-family: 'Space Grotesk', system-ui, sans-serif;
+      letter-spacing: -0.025em;
+      line-height: 1.1;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* Neo-Brutalist Primitives */
+    .card {
+      background: var(--surface);
+      border: var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+    }
+    .card-yellow { background: var(--yellow); }
+    .card-mint { background: var(--mint); }
+    .card-lavender { background: var(--lavender); }
+    .card-coral { background: var(--coral-soft); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border-radius: 12px;
+      border: var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 15px;
+      text-decoration: none;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .btn:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #111; }
+    .btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #111; }
+    .btn-coral { background: var(--coral); color: #111; }
+    .btn-yellow { background: var(--yellow); color: #111; }
+    .btn-mint { background: var(--mint); color: #111; }
+    .btn-ink { background: #111; color: #FFFDF5; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 2px solid #111;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: var(--surface);
+    }
+    .badge-ink { background: #111; color: var(--yellow); }
+    .badge-yellow { background: var(--yellow); }
+    .badge-mint { background: var(--mint); }
+    .badge-lavender { background: var(--lavender); }
+    .badge-coral { background: var(--coral-soft); }
+
+    /* Navbar */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255, 253, 245, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: var(--border);
+    }
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 68px;
+      gap: 14px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--ink);
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 21px;
+    }
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--coral);
+      border: var(--border);
+      box-shadow: 2.5px 2.5px 0 #111;
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .nav-links a {
+      text-decoration: none;
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .nav-links a:hover { text-decoration: underline; text-underline-offset: 4px; }
+    @media (max-width: 760px) { .nav-links { display: none; } }
+
+    /* Hero */
+    .hero {
+      padding: 64px 0 44px;
+    }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 0.9fr;
+      gap: 32px;
+      align-items: center;
+    }
+    @media (max-width: 880px) { .hero-grid { grid-template-columns: 1fr; } }
+
+    .hero h1 {
+      font-size: clamp(38px, 5.4vw, 62px);
+      margin: 16px 0 18px;
+    }
+    .highlight-word {
+      display: inline-block;
+      background: var(--yellow);
+      border: 2.5px solid #111;
+      padding: 0 10px 3px;
+      border-radius: 10px;
+      box-shadow: 4px 4px 0 #111;
+      transform: rotate(-1.2deg);
+    }
+    .hero-lead {
+      font-size: 18px;
+      color: var(--muted);
+      max-width: 560px;
+      margin-bottom: 26px;
+    }
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 26px;
+    }
+    .hero-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Hero Sticker Stack Card */
+    .hero-showcase {
+      padding: 24px;
+      position: relative;
+      transform: rotate(1deg);
+    }
+    .stamp-float {
+      position: absolute;
+      top: -16px;
+      right: -12px;
+      background: var(--mint);
+      border: 2.5px solid #111;
+      box-shadow: 4px 4px 0 #111;
+      padding: 6px 14px;
+      border-radius: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 12px;
+      transform: rotate(7deg);
+    }
+    .mini-stat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .mini-stat {
+      background: var(--bg);
+      border: 2px solid #111;
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+    }
+    .mini-stat strong {
+      display: block;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 19px;
+    }
+    .mini-stat span { font-size: 11px; color: var(--muted); font-weight: 700; }
+
+    /* Section Spacing */
+    section { padding: 48px 0; }
+    .sec-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      margin-bottom: 26px;
+    }
+    .sec-head h2 { font-size: clamp(28px, 3.6vw, 40px); margin-top: 8px; }
+    .sec-head p { color: var(--muted); max-width: 520px; font-size: 15px; }
+
+    /* 4-Step Loop */
+    .loop-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 18px;
+    }
+    @media (max-width: 920px) { .loop-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 540px) { .loop-grid { grid-template-columns: 1fr; } }
+
+    .step-card {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .step-num {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: #111;
+      color: var(--yellow);
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+    }
+    .step-card h3 { font-size: 20px; }
+    .step-card p { font-size: 14px; color: var(--muted); }
+
+    /* Interactive Demo Shell */
+    .demo-shell {
+      overflow: hidden;
+      box-shadow: var(--shadow-lg);
+    }
+    .demo-topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      background: #111;
+      color: #FFFDF5;
+      border-bottom: var(--border);
+    }
+    .demo-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .tab-btn {
+      padding: 7px 14px;
+      border-radius: 9px;
+      border: 2px solid rgba(255,255,255,0.28);
+      background: transparent;
+      color: #E5E7EB;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--yellow);
+      color: #111;
+      border-color: var(--yellow);
+    }
+    .demo-body { padding: 24px; background: var(--surface); }
+    .pane { display: none; }
+    .pane.active { display: block; animation: popIn 0.2s ease; }
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .demo-2col {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 820px) { .demo-2col { grid-template-columns: 1fr; } }
+
+    .audio-strip {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 12px 16px;
+      border: var(--border);
+      border-radius: 12px;
+      background: var(--lavender);
+      margin-bottom: 18px;
+    }
+    .play-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 2.5px solid #111;
+      background: #111;
+      color: var(--yellow);
+      font-size: 15px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .bars {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 24px;
+      flex: 1;
+      min-width: 110px;
+    }
+    .bar {
+      width: 4px;
+      border-radius: 4px;
+      background: #111;
+      transition: height 0.2s ease;
+    }
+    .bars.playing .bar {
+      animation: bounce 0.7s infinite alternate ease-in-out;
+    }
+    .bars.playing .bar:nth-child(odd) { animation-delay: 0.15s; }
+    .bars.playing .bar:nth-child(3n) { animation-delay: 0.3s; }
+    @keyframes bounce {
+      from { height: 6px; }
+      to { height: 24px; }
+    }
+
+    .quiz-opt {
+      width: 100%;
+      text-align: left;
+      padding: 13px 15px;
+      margin-bottom: 10px;
+      border: 2.5px solid #111;
+      border-radius: 12px;
+      background: var(--bg);
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: transform 0.1s ease;
+    }
+    .quiz-opt:hover { transform: translateX(3px); }
+    .quiz-opt.right { background: var(--mint); box-shadow: 3px 3px 0 #111; }
+    .quiz-opt.wrong { background: var(--coral-soft); }
+
+    .stamp-banner {
+      display: none;
+      margin-top: 14px;
+      padding: 16px;
+      border-radius: 14px;
+      border: 2.5px solid #111;
+      background: var(--yellow);
+      box-shadow: 4px 4px 0 #111;
+      text-align: center;
+      animation: stampSlam 0.32s cubic-bezier(.22,1.4,.36,1);
+    }
+    .stamp-banner.show { display: block; }
+    @keyframes stampSlam {
+      from { opacity: 0; transform: scale(1.35) rotate(-6deg); }
+      to { opacity: 1; transform: scale(1) rotate(-1deg); }
+    }
+
+    /* Sarvam Stack Grid */
+    .models-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+    @media (max-width: 900px) { .models-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 600px) { .models-grid { grid-template-columns: 1fr; } }
+
+    .model-card {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .model-id {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      background: #111;
+      color: var(--yellow);
+      padding: 4px 9px;
+      border-radius: 7px;
+      width: fit-content;
+    }
+
+    /* CTA Footer Banner */
+    .cta-box {
+      padding: 36px 28px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    footer {
+      border-top: var(--border);
+      padding: 26px 0 42px;
+      margin-top: 32px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .foot-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* Confetti Layer */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 999;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- NAVBAR -->
+  <header class="navbar">
+    <div class="wrap nav-inner">
+      <a class="brand" href="#">
+        <span class="brand-mark">⚡</span>
+        <span>BrainArcade</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#how-it-works">How It Works</a>
+        <a href="#interactive-demo">Interactive Preview</a>
+        <a href="#sarvam-stack">Sarvam AI Stack</a>
+        <a href="https://github.com/404paras/hackathon" target="_blank" rel="noreferrer">GitHub ↗</a>
+      </nav>
+      <a class="btn btn-coral" href="#interactive-demo">🎮 Try Preview</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- HERO -->
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div>
+          <span class="badge badge-ink">🏆 Sarvam Year-End Hackathon · Resolution 04</span>
+          <h1>
+            Learn any new skill in
+            <span class="highlight-word">60 seconds</span>
+            — then stamp it.
+          </h1>
+          <p class="hero-lead">
+            <strong>BrainArcade</strong> is an AI-native Neo-Brutalist learning arcade powered by <strong>5 Sarvam AI models</strong>. Start with a visual 60-second Taste Test, listen in Hinglish or your mother tongue, dive deep only when hooked, and prove mastery with voice quizzes.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-coral" href="#interactive-demo">✨ Play Interactive Demo</a>
+            <a class="btn btn-yellow" href="https://github.com/404paras/hackathon" target="_blank" rel="noreferrer">⭐ View Source on GitHub</a>
+          </div>
+          <div class="hero-pills">
+            <span class="badge badge-mint">✓ 1-Click Demo Mode</span>
+            <span class="badge badge-lavender">🌐 8+ Indian Languages</span>
+            <span class="badge badge-coral">🎤 Hinglish Voice Quiz</span>
+          </div>
+        </div>
+
+        <!-- Hero Showcase Card -->
+        <div class="card card-yellow hero-showcase">
+          <div class="stamp-float">★ MASTERED ★</div>
+          <span class="badge">🔥 TODAY'S DAILY SPARK · DAY 6</span>
+          <h3 style="font-size:26px; margin:14px 0 8px;">Consistent Hashing</h3>
+          <p style="font-size:14px; margin-bottom:14px;">
+            Why adding 1 server breaks naive caching—and the circular "dinner table" ring trick used by Discord &amp; Spotify.
+          </p>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <span class="badge">⏱ 60s Visual Brief</span>
+            <span class="badge badge-lavender">🎧 Bulbul Audio</span>
+            <span class="badge badge-mint">🎤 Saaras Voice</span>
+          </div>
+          <div class="mini-stat-grid">
+            <div class="mini-stat">
+              <strong>6d 🔥</strong>
+              <span>Streak</span>
+            </div>
+            <div class="mini-stat">
+              <strong>420</strong>
+              <span>Total XP</span>
+            </div>
+            <div class="mini-stat">
+              <strong>5</strong>
+              <span>Sarvam Models</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOW IT WORKS -->
+    <section id="how-it-works">
+      <div class="wrap">
+        <div class="sec-head">
+          <div>
+            <span class="badge badge-yellow">THE ARCADE LOOP</span>
+            <h2>Zero textbook fatigue. Pure curiosity.</h2>
+          </div>
+          <p>Designed around how curious learners actually pick up skills—fast visual intuition first, deep study by choice, and real conceptual mastery.</p>
+        </div>
+
+        <div class="loop-grid">
+          <div class="card step-card">
+            <div class="step-num">01</div>
+            <h3>Daily Spark or Any Topic</h3>
+            <p>Onboard in 15 seconds (or hit 1-click Demo Mode). Get a daily topic tailored to your field—or type literally anything you want to learn.</p>
+          </div>
+          <div class="card card-yellow step-card">
+            <div class="step-num">02</div>
+            <h3>60s Visual Brief</h3>
+            <p>Get a memorable analogy, an auto-generated concept diagram, a 60s podcast Audio Spark (<strong>Bulbul v4 Flash</strong>), and 1-click <strong>Mayura</strong> translation.</p>
+          </div>
+          <div class="card card-lavender step-card">
+            <div class="step-num">03</div>
+            <h3>Optional 4-Step Deep Dive</h3>
+            <p>Hooked? Explore 4 interactive bite-sized steps with an inline <em>"Wait, why?"</em> tutor (<strong>Sarvam 105B Conversations</strong>). Already confident? Skip to Quiz!</p>
+          </div>
+          <div class="card card-mint step-card">
+            <div class="step-num">04</div>
+            <h3>Quiz + Voice Feynman</h3>
+            <p>Pass 3 scenario MCQs + an optional 15s Hinglish Voice "Teach It Back" (<strong>Saaras v4</strong>) to earn your <strong>★ MASTERED ★</strong> stamp &amp; grow your Skill Map.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE PREVIEW -->
+    <section id="interactive-demo">
+      <div class="wrap">
+        <div class="sec-head">
+          <div>
+            <span class="badge badge-coral">LIVE INTERACTIVE PREVIEW</span>
+            <h2>Click through the BrainArcade experience</h2>
+          </div>
+          <p>Switch screens, toggle Indian languages, play the Audio Spark animation, and answer the quiz to slam your Mastery Stamp!</p>
+        </div>
+
+        <div class="card demo-shell">
+          <div class="demo-topbar">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <span class="mono" style="font-size:12px; color:var(--yellow); font-weight:700;">🎮 DEMO PERSONA: AARAV · CS / SYSTEM DESIGN</span>
+            </div>
+            <div class="demo-tabs">
+              <button class="tab-btn active" onclick="openPane('brief', this)">1. 60s Visual Brief</button>
+              <button class="tab-btn" onclick="openPane('map', this)">2. Skill Map</button>
+              <button class="tab-btn" onclick="openPane('quiz', this)">3. Mastery Quiz + Voice</button>
+            </div>
+          </div>
+
+          <div class="demo-body">
+            <!-- PANE 1: VISUAL BRIEF -->
+            <div id="pane-brief" class="pane active">
+              <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px;">
+                <div>
+                  <span class="badge badge-ink">STEP 1 · 60-SECOND TASTE TEST</span>
+                  <h3 style="font-size:28px; margin-top:8px;" id="brief-title">Consistent Hashing</h3>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button class="btn btn-yellow" style="padding:8px 14px; font-size:13px;" onclick="cycleLang()" id="lang-btn">
+                    🌐 Language: English (Click to switch)
+                  </button>
+                </div>
+              </div>
+
+              <!-- Audio Spark Strip -->
+              <div class="audio-strip">
+                <button class="play-btn" id="play-btn" onclick="toggleAudio()">▶</button>
+                <div>
+                  <div style="font-weight:700; font-size:14px;">60-Second Audio Spark · Sarvam Bulbul v4 Flash</div>
+                  <div style="font-size:12px; color:var(--muted);" id="audio-status">Click play to preview podcast narration waveform</div>
+                </div>
+                <div class="bars" id="wave-bars">
+                  <div class="bar" style="height:10px"></div>
+                  <div class="bar" style="height:20px"></div>
+                  <div class="bar" style="height:14px"></div>
+                  <div class="bar" style="height:24px"></div>
+                  <div class="bar" style="height:12px"></div>
+                  <div class="bar" style="height:18px"></div>
+                  <div class="bar" style="height:22px"></div>
+                  <div class="bar" style="height:9px"></div>
+                  <div class="bar" style="height:17px"></div>
+                  <div class="bar" style="height:23px"></div>
+                  <div class="bar" style="height:13px"></div>
+                  <div class="bar" style="height:19px"></div>
+                </div>
+                <span class="mono" style="font-size:12px; font-weight:700;">0:54</span>
+              </div>
+
+              <div class="demo-2col">
+                <div style="display:flex; flex-direction:column; gap:14px;">
+                  <div class="card" style="padding:18px; box-shadow:3px 3px 0 #111;">
+                    <span class="badge badge-yellow">💡 THE ANALOGY</span>
+                    <p id="brief-analogy" style="margin-top:10px; font-size:15px;">
+                      Imagine a circular dinner table with <strong>4 servers seated around it</strong>. Every request lands on the table and walks <strong>clockwise</strong> until it meets the first server. When a 5th server joins, only the guests sitting right before the new chair move—everyone else stays put!
+                    </p>
+                  </div>
+                  <div class="card card-yellow" style="padding:18px; box-shadow:3px 3px 0 #111;">
+                    <span class="badge badge-ink">⚡ REAL-WORLD HOOK</span>
+                    <p id="brief-hook" style="margin-top:10px; font-size:14px; font-weight:500;">
+                      Discord and Amazon DynamoDB use this exact ring trick (plus virtual nodes) so adding servers during IPL-scale traffic spikes doesn't wipe out their cache.
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Interactive Hash Ring Diagram -->
+                <div class="card" style="padding:18px; background:var(--bg); box-shadow:3px 3px 0 #111; display:flex; flex-direction:column; justify-content:center;">
+                  <span class="badge badge-lavender" style="width:fit-content; margin-bottom:10px;">◈ AUTO-GENERATED VISUAL DIAGRAM</span>
+                  <svg viewBox="0 0 360 215" width="100%" height="215" aria-label="Consistent Hashing Ring Diagram">
+                    <circle cx="180" cy="108" r="74" fill="none" stroke="#111" stroke-width="3" stroke-dasharray="6 5" />
+                    <path d="M 236 62 A 74 74 0 0 1 253 116" fill="none" stroke="#FF6B4A" stroke-width="4" />
+                    <polygon points="253,121 245,109 260,111" fill="#FF6B4A" />
+
+                    <circle cx="180" cy="34" r="16" fill="#DDD6FE" stroke="#111" stroke-width="2.5" />
+                    <text x="180" y="38" text-anchor="middle" font-size="11" font-family="JetBrains Mono" font-weight="700">S1</text>
+
+                    <circle cx="254" cy="108" r="16" fill="#DDD6FE" stroke="#111" stroke-width="2.5" />
+                    <text x="254" y="112" text-anchor="middle" font-size="11" font-family="JetBrains Mono" font-weight="700">S2</text>
+
+                    <circle cx="180" cy="182" r="16" fill="#DDD6FE" stroke="#111" stroke-width="2.5" />
+                    <text x="180" y="186" text-anchor="middle" font-size="11" font-family="JetBrains Mono" font-weight="700">S3</text>
+
+                    <circle cx="106" cy="108" r="16" fill="#A7F3D0" stroke="#111" stroke-width="2.5" />
+                    <text x="106" y="112" text-anchor="middle" font-size="11" font-family="JetBrains Mono" font-weight="700">S4+</text>
+
+                    <rect x="205" y="42" width="48" height="22" rx="6" fill="#FF6B4A" stroke="#111" stroke-width="2" />
+                    <text x="229" y="57" text-anchor="middle" font-size="10" font-family="JetBrains Mono" font-weight="700">Key A</text>
+
+                    <text x="180" y="105" text-anchor="middle" font-size="13" font-family="Space Grotesk" font-weight="700">Hash Ring</text>
+                    <text x="180" y="121" text-anchor="middle" font-size="10" font-family="JetBrains Mono" fill="#555">0 → 2³² - 1</text>
+                  </svg>
+                </div>
+              </div>
+
+              <div style="margin-top:18px; padding:16px; border:var(--border); border-radius:12px; background:var(--yellow); display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
+                <div style="font-weight:700;">Ready to prove mastery, or explore the 4-Step Deep Dive?</div>
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                  <button class="btn" onclick="openPaneByIndex(1)">◈ View Skill Map</button>
+                  <button class="btn btn-coral" onclick="openPaneByIndex(2)">I'm Confident → Take Mastery Quiz ✓</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- PANE 2: SKILL MAP -->
+            <div id="pane-map" class="pane">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+                <div>
+                  <span class="badge badge-mint">YOUR PERSONAL SKILL ARCADE MAP</span>
+                  <h3 style="font-size:26px; margin-top:6px;">Every stamped topic lights up a connected node</h3>
+                </div>
+                <span class="badge badge-yellow">🔥 6-Day Streak · 420 XP</span>
+              </div>
+              <div class="card" style="background:var(--bg); padding:16px; box-shadow:3px 3px 0 #111;">
+                <svg viewBox="0 0 640 240" width="100%" height="240" aria-label="Skill Map Graph">
+                  <line x1="95" y1="165" x2="225" y2="115" stroke="#111" stroke-width="2.5" stroke-dasharray="5 5" />
+                  <line x1="225" y1="115" x2="355" y2="165" stroke="#111" stroke-width="2.5" />
+                  <line x1="225" y1="115" x2="365" y2="62" stroke="#111" stroke-width="3" />
+                  <line x1="365" y1="62" x2="530" y2="110" stroke="#111" stroke-width="2.5" stroke-dasharray="6 5" />
+
+                  <circle cx="95" cy="165" r="22" fill="#A7F3D0" stroke="#111" stroke-width="2.5" />
+                  <text x="95" y="170" text-anchor="middle" font-size="14" font-weight="700">✓</text>
+                  <text x="95" y="206" text-anchor="middle" font-size="12" font-family="Space Grotesk" font-weight="700">Load Balancer</text>
+
+                  <circle cx="225" cy="115" r="24" fill="#A7F3D0" stroke="#111" stroke-width="2.5" />
+                  <text x="225" y="120" text-anchor="middle" font-size="14" font-weight="700">✓</text>
+                  <text x="225" y="158" text-anchor="middle" font-size="12" font-family="Space Grotesk" font-weight="700">Redis Caching</text>
+
+                  <circle cx="355" cy="165" r="21" fill="#A7F3D0" stroke="#111" stroke-width="2.5" />
+                  <text x="355" y="170" text-anchor="middle" font-size="14" font-weight="700">✓</text>
+                  <text x="355" y="206" text-anchor="middle" font-size="12" font-family="Space Grotesk" font-weight="700">CDN Edge</text>
+
+                  <circle cx="365" cy="62" r="27" fill="#FF6B4A" stroke="#111" stroke-width="2.5" />
+                  <circle cx="365" cy="62" r="34" fill="none" stroke="#FF6B4A" stroke-width="2.5" stroke-dasharray="4 4" />
+                  <text x="365" y="67" text-anchor="middle" font-size="15" font-weight="700">★</text>
+                  <text x="365" y="22" text-anchor="middle" font-size="13" font-family="Space Grotesk" font-weight="700">Consistent Hashing (Active)</text>
+
+                  <circle cx="530" cy="110" r="21" fill="#FFE866" stroke="#111" stroke-width="2.5" stroke-dasharray="4 3" />
+                  <text x="530" y="115" text-anchor="middle" font-size="13" font-weight="700">?</text>
+                  <text x="530" y="150" text-anchor="middle" font-size="12" font-family="Space Grotesk" font-weight="700">DB Sharding (Next)</text>
+                </svg>
+              </div>
+            </div>
+
+            <!-- PANE 3: MASTERY QUIZ + VOICE -->
+            <div id="pane-quiz" class="pane">
+              <div class="demo-2col">
+                <div class="card" style="padding:20px; box-shadow:3px 3px 0 #111;">
+                  <span class="badge badge-ink">SCENARIO CHECK · TRY CLICKING AN ANSWER</span>
+                  <h3 style="font-size:21px; margin:12px 0 14px;">Server S2 suddenly crashes on the hash ring. What happens to S2's cached keys?</h3>
+
+                  <button class="quiz-opt" onclick="pickAnswer(this, false)">
+                    <span class="badge">A</span> All keys across S1, S3, and S4 get reshuffled randomly.
+                  </button>
+                  <button class="quiz-opt" onclick="pickAnswer(this, true)">
+                    <span class="badge">B</span> Only S2's keys move clockwise to the next live server (S3).
+                  </button>
+                  <button class="quiz-opt" onclick="pickAnswer(this, false)">
+                    <span class="badge">C</span> The whole cache freezes until S2 restarts.
+                  </button>
+
+                  <div id="quiz-feedback" style="font-size:13px; font-weight:700; margin-top:8px; min-height:20px;"></div>
+                </div>
+
+                <div class="card card-lavender" style="padding:20px; box-shadow:3px 3px 0 #111; display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+                  <div>
+                    <span class="badge badge-ink">🎤 FEYNMAN BONUS · SARVAM SAARAS V4</span>
+                    <h3 style="font-size:21px; margin:10px 0 6px;">Teach It Back in 15 Seconds</h3>
+                    <p style="font-size:13px;">Speak naturally in English, Hindi, or Hinglish—<strong>Saaras v4</strong> transcribes code-mixed speech and <strong>Sarvam 105B</strong> grades real conceptual clarity.</p>
+                  </div>
+
+                  <div style="background:#FFFDF5; border:2px solid #111; border-radius:10px; padding:12px; font-size:13px;">
+                    <div class="mono" style="font-size:10px; color:#555; margin-bottom:4px;">SAMPLE HINGLISH TRANSCRIPT (SAARAS V4)</div>
+                    "Normal modulo hashing mein naya server add karne pe saari keys shift ho jaati hain, par hash ring mein sirf bagal wale node ka load move hota hai."
+                  </div>
+
+                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                    <span class="badge badge-mint">Clarity: 9.4 / 10 (+38 XP)</span>
+                    <button class="btn btn-coral" onclick="triggerStamp()">Claim ★ MASTERED ★ Stamp</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="stamp-banner" id="stamp-banner">
+                <div class="mono" style="font-size:22px; font-weight:700;">★ TOPIC MASTERED: CONSISTENT HASHING ★</div>
+                <div style="font-size:14px; font-weight:700; margin-top:4px;">+128 XP Earned · Streak Extended to 7 Days 🔥 · "DB Sharding" Unlocked on Skill Map!</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SARVAM AI STACK -->
+    <section id="sarvam-stack">
+      <div class="wrap">
+        <div class="sec-head">
+          <div>
+            <span class="badge badge-lavender">AI-NATIVE ARCHITECTURE</span>
+            <h2>Built end-to-end on 5 Sarvam AI models</h2>
+          </div>
+          <p>Every single stage of learning uses the official <code>sarvamai</code> SDK—designed specifically for Indian learners and code-mixed speech.</p>
+        </div>
+
+        <div class="models-grid">
+          <div class="card model-card">
+            <span class="model-id">sarvam-105b</span>
+            <h3>Curriculum, Diagrams &amp; Grader</h3>
+            <p style="font-size:14px; color:var(--muted);">Generates personalized Daily Sparks, 60s Visual Briefs, Mermaid diagrams, 4-step Deep Dives, adaptive scenario MCQs, and Feynman voice grading.</p>
+          </div>
+          <div class="card card-lavender model-card">
+            <span class="model-id">sarvam-105b-conversations</span>
+            <h3>Inline "Wait, Why?" Tutor</h3>
+            <p style="font-size:14px;">Ultra-fast, low-latency contextual doubt-clearing drawer embedded directly inside every lesson.</p>
+          </div>
+          <div class="card card-yellow model-card">
+            <span class="model-id">bulbul:v4-flash</span>
+            <h3>60-Second Audio Spark (TTS)</h3>
+            <p style="font-size:14px;">Narrates every topic Brief like a crisp podcast host across English, 10 Indian languages, and Hinglish code-mixed personas.</p>
+          </div>
+          <div class="card card-mint model-card">
+            <span class="model-id">saaras:v4</span>
+            <h3>Voice "Teach It Back" (STT)</h3>
+            <p style="font-size:14px;">Transcribes 15-second learner explanations in <code>codemix</code> mode across 23 Indian languages + English so users prove real understanding.</p>
+          </div>
+          <div class="card card-coral model-card">
+            <span class="model-id">mayura:v1</span>
+            <h3>Comfort Language Switcher</h3>
+            <p style="font-size:14px;">One-click translation into Hindi, Hinglish, Tamil, Telugu, Bengali, Marathi &amp; Kannada while keeping core technical terms intact.</p>
+          </div>
+          <div class="card model-card" style="border-style:dashed;">
+            <span class="model-id">SOLID MERN + TS</span>
+            <h3>Clean Scalable Codebase</h3>
+            <p style="font-size:14px; color:var(--muted);">React + TypeScript (Vite) frontend, layered Node.js + Express + Mongoose backend with DI, Zod validation, and MongoDB Atlas caching.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FINAL CTA -->
+    <section>
+      <div class="wrap">
+        <div class="card card-yellow cta-box">
+          <div>
+            <span class="badge badge-ink">#SarvamYearEndHackathon</span>
+            <h2 style="font-size:32px; margin-top:10px;">Follow the build &amp; explore the code</h2>
+            <p style="font-size:15px; margin-top:6px;">Open-source repository with full PRD, Technical Spec, SOLID Plan, and daily build commits.</p>
+          </div>
+          <div style="display:flex; gap:12px; flex-wrap:wrap;">
+            <a class="btn btn-ink" href="https://github.com/404paras/hackathon" target="_blank" rel="noreferrer">GitHub Repo ↗</a>
+            <a class="btn" href="https://github.com/404paras/hackathon/blob/main/PRD.md" target="_blank" rel="noreferrer">Read PRD.md</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-inner">
+      <div><strong>BrainArcade</strong> — Built by <a href="https://github.com/404paras" target="_blank" rel="noreferrer" style="color:#111; font-weight:700;">@404paras</a> for the Sarvam Year-End Hackathon (Resolution 04).</div>
+      <div class="mono" style="font-size:12px;">Powered by @SarvamAI · @SarvamForDevs</div>
+    </div>
+  </footer>
+
+  <script>
+    const translations = [
+      {
+        label: "🌐 Language: English (Click to switch)",
+        title: "Consistent Hashing",
+        analogy: "Imagine a circular dinner table with <strong>4 servers seated around it</strong>. Every request lands on the table and walks <strong>clockwise</strong> until it meets the first server. When a 5th server joins, only the guests sitting right before the new chair move—everyone else stays put!",
+        hook: "Discord and Amazon DynamoDB use this exact ring trick (plus virtual nodes) so adding servers during IPL-scale traffic spikes doesn't wipe out their cache."
+      },
+      {
+        label: "🌐 Language: Hinglish · Mayura (Click to switch)",
+        title: "Consistent Hashing (Hinglish)",
+        analogy: "Socho ek <strong>circular dinner table</strong> hai jahan 4 servers baithe hain. Har user request table pe land hoti hai aur <strong>clockwise</strong> chal ke pehle server ke paas jaati hai. Agar 5th server add ho, toh sirf uske just pehle wale guests move honge—baaki sab ka cache safe rahega!",
+        hook: "Discord aur Amazon DynamoDB yahi hash-ring trick use karte hain taaki IPL jaise traffic spikes mein naye servers add karne par poora cache crash na ho."
+      },
+      {
+        label: "🌐 Language: हिन्दी · Mayura (Click to switch)",
+        title: "कंसिस्टेंट हैशिंग (Consistent Hashing)",
+        analogy: "एक <strong>गोलाकार डिनर टेबल</strong> की कल्पना करें जहाँ 4 सर्वर बैठे हैं। हर रिक्वेस्ट घड़ी की दिशा में चलकर पहले सर्वर पर जाती है। जब 5वाँ सर्वर जुड़ता है, तो केवल उसके ठीक पहले वाले डेटा को ही शिफ्ट होना पड़ता है—बाकी पूरा कैश सुरक्षित रहता है!",
+        hook: "Discord और Amazon DynamoDB इसी रिंग तकनीक का उपयोग करते हैं ताकि भारी ट्रैफिक में नए सर्वर जोड़ते समय कैश खराब न हो।"
+      }
+    ];
+    let langIdx = 0;
+
+    function cycleLang() {
+      langIdx = (langIdx + 1) % translations.length;
+      const t = translations[langIdx];
+      document.getElementById('lang-btn').textContent = t.label;
+      document.getElementById('brief-title').textContent = t.title;
+      document.getElementById('brief-analogy').innerHTML = t.analogy;
+      document.getElementById('brief-hook').textContent = t.hook;
+    }
+
+    function openPane(id, btn) {
+      document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+      document.getElementById('pane-' + id).classList.add('active');
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
+
+    function openPaneByIndex(idx) {
+      const ids = ['brief', 'map', 'quiz'];
+      const btns = document.querySelectorAll('.tab-btn');
+      openPane(ids[idx], btns[idx]);
+    }
+
+    let isPlaying = false;
+    function toggleAudio() {
+      isPlaying = !isPlaying;
+      const btn = document.getElementById('play-btn');
+      const bars = document.getElementById('wave-bars');
+      const status = document.getElementById('audio-status');
+      btn.textContent = isPlaying ? '⏸' : '▶';
+      bars.classList.toggle('playing', isPlaying);
+      status.textContent = isPlaying
+        ? 'Playing 60s Audio Spark preview (live app streams Sarvam Bulbul v4 Flash WAV)...'
+        : 'Paused · Click play to preview podcast narration waveform';
+    }
+
+    function pickAnswer(el, isCorrect) {
+      document.querySelectorAll('.quiz-opt').forEach(o => o.classList.remove('right', 'wrong'));
+      const fb = document.getElementById('quiz-feedback');
+      if (isCorrect) {
+        el.classList.add('right');
+        fb.style.color = '#047857';
+        fb.textContent = '✓ Spot on! Only S2’s clockwise slice shifts to S3—keeping ~75% of cache hits intact!';
+      } else {
+        el.classList.add('wrong');
+        fb.style.color = '#B91C1C';
+        fb.textContent = '✗ Not quite—remember keys only walk clockwise to the very next live server on the ring!';
+      }
+    }
+
+    function triggerStamp() {
+      const banner = document.getElementById('stamp-banner');
+      banner.classList.remove('show');
+      void banner.offsetWidth;
+      banner.classList.add('show');
+      fireConfetti();
+    }
+
+    function fireConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const colors = ['#FFE866', '#FF6B4A', '#A7F3D0', '#DDD6FE', '#111111'];
+      const parts = Array.from({ length: 75 }, () => ({
+        x: canvas.width * (0.3 + Math.random() * 0.4),
+        y: canvas.height * 0.45,
+        vx: (Math.random() - 0.5) * 14,
+        vy: -Math.random() * 13 - 4,
+        size: 6 + Math.random() * 7,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        rot: Math.random() * 360,
+        vrot: (Math.random() - 0.5) * 12
+      }));
+
+      let frames = 0;
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        parts.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.35;
+          p.rot += p.vrot;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate((p.rot * Math.PI) / 180);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+          ctx.restore();
+        });
+        frames++;
+        if (frames < 95) requestAnimationFrame(draw);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      draw();
+    }
+  </script>
+</body>
+</html>

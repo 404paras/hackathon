@@ -1,6 +1,7 @@
 # BrainArcade — Sarvam Year-End Hackathon
 
 > **Track:** Resolution 04 — *Learn a New Skill*  
+> **Live Showcase (GitHub Pages):** [https://404paras.github.io/hackathon/](https://404paras.github.io/hackathon/)  
 > **Theme:** BrainArcade (Neo-Brutalist Study Zine)  
 > **Stack:** React + TypeScript (Vite) · Node.js + Express + TypeScript · MongoDB (Mongoose) · Official `sarvamai` SDK
 
