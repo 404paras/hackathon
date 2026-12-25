@@ -1,0 +1,46 @@
+import type { SupportedLang, VoiceGradeResult } from '../../types';
+import { apiRequest } from './httpClient';
+
+export const sarvamApi = {
+  synthesizeAudio(text: string, languageCode: SupportedLang) {
+    return apiRequest<{ audioBase64: string; mimeType: string }>('/api/sarvam/tts', {
+      method: 'POST',
+      body: JSON.stringify({ text, languageCode }),
+    });
+  },
+
+  translate(texts: string[], targetLang: SupportedLang) {
+    return apiRequest<{ translatedTexts: string[] }>('/api/sarvam/translate', {
+      method: 'POST',
+      body: JSON.stringify({ texts, targetLang }),
+    });
+  },
+
+  transcribeTopic(audioBlob: Blob) {
+    const ext = audioBlob.type.includes('mp4') ? 'm4a' : 'webm';
+    const form = new FormData();
+    form.append('audio', audioBlob, `topic-search.${ext}`);
+    return apiRequest<{ transcript: string; languageCode: string }>('/api/sarvam/stt-topic', {
+      method: 'POST',
+      body: form,
+    });
+  },
+
+  transcribeAndGradeVoice(params: {
+    audioBlob: Blob;
+    topicTitle: string;
+    feynmanPrompt: string;
+    expectedConcepts: string[];
+  }) {
+    const ext = params.audioBlob.type.includes('mp4') ? 'm4a' : 'webm';
+    const form = new FormData();
+    form.append('audio', params.audioBlob, `feynman.${ext}`);
+    form.append('topicTitle', params.topicTitle);
+    form.append('feynmanPrompt', params.feynmanPrompt);
+    form.append('expectedConcepts', JSON.stringify(params.expectedConcepts));
+    return apiRequest<VoiceGradeResult>('/api/sarvam/stt-grade', {
+      method: 'POST',
+      body: form,
+    });
+  },
+};

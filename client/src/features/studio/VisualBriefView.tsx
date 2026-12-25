@@ -1,0 +1,168 @@
+import { BookOpen, CheckSquare, Flame, HelpCircle, Lightbulb, Loader2, Sparkles } from 'lucide-react';
+import { ArcadeBadge } from '../../components/ui/ArcadeBadge';
+import { ArcadeButton } from '../../components/ui/ArcadeButton';
+import { ArcadeCard } from '../../components/ui/ArcadeCard';
+import { LEARNING_STYLES } from '../../config/constants';
+import type { LearningStyle, SupportedLang, TopicBrief } from '../../types';
+import { AudioSparkPlayer } from './AudioSparkPlayer';
+import { DiagramRenderer } from './DiagramRenderer';
+
+interface VisualBriefViewProps {
+  topicTitle: string;
+  brief: TopicBrief;
+  style: LearningStyle;
+  languageCode: SupportedLang;
+  translating: boolean;
+  onChangeStyle: (next: LearningStyle) => void;
+  onOpenDeepDive: () => void;
+  onOpenQuiz: () => void;
+  onOpenTutor: (prefill?: string) => void;
+  onSelectRelated: (topicTitle: string) => void;
+}
+
+/**
+ * 60-Second Visual Brief: Analogy + Interactive Diagram + Real-World Hook + Bulbul Audio Spark
+ * + User Decision Point (Study in Full vs Take Mastery Quiz).
+ */
+export function VisualBriefView({
+  topicTitle,
+  brief,
+  style,
+  languageCode,
+  translating,
+  onChangeStyle,
+  onOpenDeepDive,
+  onOpenQuiz,
+  onOpenTutor,
+  onSelectRelated,
+}: VisualBriefViewProps) {
+  return (
+    <div className="space-y-5 pb-24 sm:pb-4">
+      {/* Header + Learning Style Toggle */}
+      <ArcadeCard tone="white">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <ArcadeBadge tone="yellow">60-Second Visual Brief</ArcadeBadge>
+            {translating && (
+              <ArcadeBadge tone="lavender">
+                <Loader2 className="h-3 w-3 animate-spin" />
+                Translating via Sarvam...
+              </ArcadeBadge>
+            )}
+          </div>
+
+          {/* Learning Style Switcher */}
+          <div className="flex items-center gap-1 rounded-xl border-2 border-[#111] bg-[#FFFDF5] p-1">
+            {LEARNING_STYLES.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                onClick={() => onChangeStyle(item.value)}
+                className={`rounded-lg px-2.5 py-1 font-mono text-[11px] font-bold cursor-pointer transition ${
+                  style === item.value
+                    ? 'border border-[#111] bg-[#FFE866] shadow-[1px_1px_0_#111]'
+                    : 'hover:bg-[#FFE866]/40'
+                }`}
+              >
+                {item.emoji} {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold leading-tight">
+          {topicTitle}
+        </h1>
+        <p className="mt-2 text-base sm:text-lg text-[#333]">{brief.subtitle}</p>
+      </ArcadeCard>
+
+      {/* Bulbul v4 Audio Spark Player */}
+      <AudioSparkPlayer script={brief.audioScript} languageCode={languageCode} />
+
+      {/* Core Visual Analogy */}
+      <ArcadeCard tone="yellow">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <ArcadeBadge tone="ink">
+            <Lightbulb className="h-3.5 w-3.5" />
+            Core Analogy
+          </ArcadeBadge>
+          <button
+            type="button"
+            onClick={() =>
+              onOpenTutor(`Wait, why does "${brief.analogyTitle}" explain ${topicTitle}?`)
+            }
+            className="inline-flex items-center gap-1 rounded-lg border-2 border-[#111] bg-white px-2.5 py-1 font-mono text-[11px] font-bold cursor-pointer hover:bg-[#DDD6FE]"
+          >
+            <HelpCircle className="h-3.5 w-3.5" />
+            Wait, why?
+          </button>
+        </div>
+        <h2 className="font-display text-xl sm:text-2xl font-extrabold">{brief.analogyTitle}</h2>
+        <p className="mt-2 text-sm sm:text-base leading-relaxed text-[#222]">{brief.analogy}</p>
+      </ArcadeCard>
+
+      {/* Interactive Concept Diagram */}
+      <DiagramRenderer diagram={brief.diagram} />
+
+      {/* Real-World Hook */}
+      <ArcadeCard tone="mint">
+        <div className="flex items-center gap-2 mb-2">
+          <ArcadeBadge tone="white">
+            <Flame className="h-3.5 w-3.5 text-[#FF6B4A]" />
+            Why It Matters in the Real World
+          </ArcadeBadge>
+        </div>
+        <p className="text-sm sm:text-base font-medium leading-relaxed text-[#111]">
+          {brief.realWorldHook}
+        </p>
+      </ArcadeCard>
+
+      {/* Related Topics */}
+      {brief.relatedTopics?.length > 0 && (
+        <ArcadeCard compact tone="white">
+          <div className="flex items-center gap-1.5 font-mono text-xs font-bold uppercase text-[#555] mb-2">
+            <Sparkles className="h-3.5 w-3.5 text-[#FF6B4A]" />
+            Connected Rabbit Holes
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {brief.relatedTopics.map((rel) => (
+              <button
+                key={rel}
+                type="button"
+                onClick={() => onSelectRelated(rel)}
+                className="rounded-xl border-2 border-[#111] bg-[#FFFDF5] px-3 py-1.5 text-xs sm:text-sm font-bold cursor-pointer hover:bg-[#FFE866] shadow-[2px_2px_0_#111]"
+              >
+                {rel} →
+              </button>
+            ))}
+          </div>
+        </ArcadeCard>
+      )}
+
+      {/* Decision Point: Desktop inline card + Mobile Sticky Action Bar */}
+      <div className="fixed bottom-0 left-0 right-0 z-30 border-t-[2.5px] border-[#111] bg-[#FFFDF5]/95 p-3 backdrop-blur-sm sm:static sm:border-0 sm:bg-transparent sm:p-0">
+        <div className="mx-auto max-w-4xl sm:arcade-card sm:bg-white sm:p-5">
+          <div className="hidden sm:flex items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 className="font-display text-lg font-extrabold">Ready for the next move?</h3>
+              <p className="text-xs text-[#555]">
+                Go deeper with a 4-step walkthrough, or jump straight into the Mastery Quiz for your stamp.
+              </p>
+            </div>
+            <ArcadeBadge tone="coral">Decision Point</ArcadeBadge>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <ArcadeButton variant="yellow" fullWidth onClick={onOpenDeepDive}>
+              <BookOpen className="h-4 w-4 shrink-0" />
+              <span>Study in Full</span>
+            </ArcadeButton>
+            <ArcadeButton variant="coral" fullWidth onClick={onOpenQuiz}>
+              <CheckSquare className="h-4 w-4 shrink-0" />
+              <span>Mastery Quiz</span>
+            </ArcadeButton>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #FFFDF5;
+  --surface: #FFFFFF;
+  --yellow: #FFE866;
+  --coral: #FF6B4A;
+  --coral-soft: #FFE1D9;
+  --mint: #A7F3D0;
+  --mint-dark: #047857;
+  --lavender: #DDD6FE;
+  --lavender-dark: #6D28D9;
+  --ink: #111111;
+  --muted: #4A4A4A;
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
+  }
+
+  body {
+    background-color: var(--bg);
+    background-image:
+      linear-gradient(to right, rgba(17, 17, 17, 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(17, 17, 17, 0.05) 1px, transparent 1px);
+    background-size: 28px 28px;
+    color: var(--ink);
+    font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+  }
+}
+
+/* Neo-Brutalist Study Zine Primitives */
+.arcade-card {
+  border: 2.5px solid #111111;
+  box-shadow: 5px 5px 0px #111111;
+  border-radius: 16px;
+}
+
+.arcade-card-sm {
+  border: 2.5px solid #111111;
+  box-shadow: 3px 3px 0px #111111;
+  border-radius: 12px;
+}
+
+.arcade-btn {
+  border: 2.5px solid #111111;
+  box-shadow: 3px 3px 0px #111111;
+  border-radius: 12px;
+  min-height: 44px;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.arcade-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0px #111111;
+}
+
+.arcade-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px #111111;
+}
+
+.arcade-input {
+  border: 2.5px solid #111111;
+  border-radius: 12px;
+  background: #FFFFFF;
+  min-height: 46px;
+  transition: box-shadow 0.12s ease;
+}
+
+.arcade-input:focus {
+  outline: none;
+  box-shadow: 3px 3px 0px #111111;
+}
+
+/* Animated Audio Spark Waveform */
+@keyframes waveBounce {
+  from { height: 6px; }
+  to { height: 24px; }
+}
+
+.wave-playing .wave-bar {
+  animation: waveBounce 0.65s infinite alternate ease-in-out;
+}
+.wave-playing .wave-bar:nth-child(odd) {
+  animation-delay: 0.14s;
+}
+.wave-playing .wave-bar:nth-child(3n) {
+  animation-delay: 0.28s;
+}
