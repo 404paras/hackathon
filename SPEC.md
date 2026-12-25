@@ -157,15 +157,34 @@ Keyed uniquely by `(slug, level, style)` so repeated visits and translations do 
 ```ts
 export type LearningStyle = 'eli12' | 'practical' | 'interview';
 
+export interface IDiagramNode {
+  id: string;
+  label: string;
+  detail: string;
+  role: 'start' | 'process' | 'highlight' | 'outcome';
+}
+
+export interface IDiagramEdge {
+  from: string;
+  to: string;
+  label?: string;
+}
+
+export interface IConceptDiagram {
+  layout: 'flow' | 'cycle' | 'compare';
+  caption: string;
+  nodes: IDiagramNode[];        // 4-6 interactive clickable nodes
+  edges: IDiagramEdge[];
+}
+
 export interface ITopicBrief {
   subtitle: string;
   estimatedSeconds: number;     // ~60
   analogyTitle: string;
   analogy: string;
-  mermaidCode: string;          // Valid Mermaid flowchart/sequence/mindmap
-  visualNodes: { label: string; detail: string }[]; // Guaranteed UI fallback if Mermaid fails
+  diagram: IConceptDiagram;     // Zero-failure interactive Neo-Brutalist visual diagram
   realWorldHook: string;
-  audioScript: string;          // Crisp 90-120 word spoken script for Bulbul TTS
+  audioScript: string;          // Crisp 85-100 word spoken script for Bulbul TTS (MP3)
   relatedTopics: string[];      // 2-3 connected Skill Map nodes
 }
 
@@ -355,18 +374,20 @@ All endpoints return JSON. Error responses follow `{ error: string, code?: strin
      maxRetries: 2,
    });
    ```
-2. **Exact Verified Model IDs (Current, Non-Deprecated):**
-   - Curriculum / Brief / Deep Dive / Quiz / Grader: `sarvam-105b` via `client.chat.completionsV2(...)`
-   - Inline Micro-Tutor: `sarvam-105b-conversations` via `client.chat.completionsV2(...)`
-   - Audio Spark (TTS): `bulbul:v4-flash` via `client.textToSpeech.convert(...)`
-   - Voice Feynman (STT): `saaras:v4` (`mode: "codemix"`) via `client.speechToText.transcribe(...)`
-   - Language Switcher (Translate): `mayura:v1` (`mode: "modern-colloquial"`) via `client.text.translate(...)`
+2. **Exact Verified Model IDs & Live-Tested Params:**
+   - Curriculum / Brief / Deep Dive / Quiz / Grader: `sarvam-105b` via `client.chat.completionsV2(...)` with **`reasoning_effort: "none"`** + **`response_format: { type: "json_object" }`** (~1.8–2.2s, zero wasted reasoning tokens).
+   - Inline Micro-Tutor & Romanized Hinglish: `sarvam-105b-conversations` via `client.chat.completionsV2(...)` (~0.6s).
+   - Audio Spark (TTS): `bulbul:v4-flash` with **`output_audio_codec: "mp3"`** via `client.textToSpeech.convert(...)` (~1.0s, 3.5× smaller than WAV, narrates in user's selected Comfort Language).
+   - Voice Feynman & Voice Topic Search (STT): `saaras:v4` (`mode: "codemix"`) via `client.speechToText.transcribe(...)` (accepts browser WebM/MP4/WAV, capped at 25s in UI safely under 30s REST limit).
+   - Language Switcher (Translate): `mayura:v1` (`mode: "modern-colloquial"`) via `client.text.translate(...)` (~0.85s).
 3. **Structured JSON Reliability:**
-   - Every `sarvam-105b` prompt demands raw JSON with an explicit schema.
-   - A shared `extractJson<T>(rawContent: string)` utility strips markdown code fences (` ```json ... ``` `) and parses safely, retrying once on malformed JSON before returning a structured error.
-4. **Mermaid Diagram Safety:**
-   - Prompts instruct `sarvam-105b` to emit simple, valid `flowchart LR` or `flowchart TD` with alphanumeric node IDs (`A["Label"] --> B["Label"]`) and zero special unquoted characters.
-   - On the frontend, `DiagramRenderer.tsx` validates via `mermaid.render()`. If Mermaid ever throws a syntax error, it seamlessly renders the structured `visualNodes` step-cards in Neo-Brutalist style—**zero broken diagrams ever**.
+   - Every `sarvam-105b` JSON call uses `reasoning_effort: "none"` + `response_format: { type: "json_object" }`, plus a shared `extractJson<T>(rawContent)` fallback sanitizer with 1 automatic retry.
+4. **Interactive Neo-Brutalist Visual Diagrams (Zero Syntax Errors):**
+   - Instead of fragile raw Mermaid syntax, `sarvam-105b` outputs a typed `IConceptDiagram` (`layout: "flow" | "cycle" | "compare"`, clickable `nodes[]`, `edges[]`).
+   - Rendered as a responsive Neo-Brutalist interactive visual (vertical touch-friendly flow on mobile, horizontal/ring diagram on tablet & desktop) where tapping any node highlights its detail card.
+5. **Responsive Mobile-First & Tablet-Native Standards:**
+   - All layouts engineered mobile-first across **Phones (`360px–639px`)**, **Tablets (`640px–1023px`)**, and **Desktops (`1024px+`)** with zero horizontal overflow (`overflow-x: hidden`).
+   - Touch-friendly interactive targets (`min-height: 44px`), adaptive Navbar (compact mobile header + bottom-friendly drawers), sticky mobile CTA bars on Visual Brief & Quiz, full-screen slide-up `TutorDrawer` on phones (`sm:max-w-md` side drawer on tablet/desktop), and responsive SVG/card visual diagrams.
 5. **Error Handling:**
    - `402` → `{ error: "Sarvam AI credits exhausted. Please check your Sarvam dashboard.", code: "SARVAM_CREDITS" }`
    - `401/403` → `{ error: "Invalid Sarvam API key in .env.", code: "SARVAM_AUTH" }`

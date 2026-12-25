@@ -27,12 +27,20 @@ BrainArcade is designed to be **scalable, maintainable, reusable, and easy for a
 - **D — Dependency Inversion Principle (DIP):**
   - Services depend on TypeScript interfaces, injected via constructors and wired in a single composition root (`server/src/container.ts`). Makes mocking, testing, and future swaps effortless.
 
-### 2. Clean Code & Reliability Best Practices
+### 2. Clean Code, Responsive & Reliability Best Practices
+- **Mobile-First, Tablet-Native, Desktop-Crisp Responsive Design:**
+  - Every page & component is engineered mobile-first across **Phones (`360px–639px`)**, **Tablets (`640px–1023px`)**, and **Desktops (`1024px+`)** with **zero horizontal overflow** (`overflow-x: hidden`).
+  - **Touch-Native Ergonomics:** Minimum `44px × 44px` tap targets on all buttons, option cards, pills, and audio/mic controls (`viewport-fit=cover` safe-area support for iOS/Android).
+  - **Adaptive Navigation & Drawers:** Compact mobile Navbar (scrollable/clean quick switcher), sticky bottom CTA Decision Bar on mobile Brief & Quiz screens, and full-screen bottom-sheet `TutorDrawer` on phones (`sm:max-w-md` side drawer on tablet/desktop).
+  - **Responsive Concept Diagrams & Skill Map:** Structured interactive `IConceptDiagram` renders as a vertical touch-tappable card flow on phones and an interactive multi-column / ring diagram on tablets & desktops (zero tiny unreadable text or broken Mermaid syntax).
 - **Zero `any`:** Strict TypeScript (`strict: true`) across both `server/` and `client/`.
 - **Declarative Validation:** Every API request validated with Zod via reusable `validateRequest(schema)` middleware.
 - **Centralized Error Handling:** Custom `AppError` hierarchy + `asyncHandler` wrapper + single Express `errorHandler` middleware returning uniform `{ error, code, details? }` payloads.
+- **Verified Live Sarvam Parameters:**
+  - `sarvam-105b` uses `reasoning_effort: "none"` + `response_format: { type: "json_object" }` (~2s fast structured JSON, 0 wasted reasoning tokens).
+  - `bulbul:v4-flash` uses `output_audio_codec: "mp3"` (~1s, 3.5× smaller than WAV, auto-speaks in chosen Comfort Language).
+  - `saaras:v4` uses `mode: "codemix"` (accepts browser WebM/MP4/WAV; UI caps recordings at 25s safely under the 30s REST limit).
 - **Credit-Safe AI Caching:** Topic Briefs, Deep Dives, Quizzes, and Translations are cached in the repository by `(slug, level, style)` before invoking Sarvam APIs.
-- **Graceful Degradation:** Mermaid diagrams auto-fallback to structured visual cards if syntax parsing fails; Audio/Voice components surface clear retry states.
 - **Security Hygiene:** `SARVAM_API_KEY` stays strictly server-side; `.env` is gitignored; `multer` enforces audio file size limits (max 10 MB) and MIME checks.
 
 ### 3. Codebase Documentation Standards
@@ -243,30 +251,31 @@ client/src/
 - [ ] **5.5** Build `OnboardingPage.tsx` (2-step signup + highlighted Yellow **1-Click Live Demo** card).
 - [ ] **5.6** Build `HomeHubPage.tsx`, `DailySparkCard.tsx`, interactive `SkillMap.tsx`, and `StampBook.tsx`.
 
-**✅ Checkpoint CP-5:** `npm run build --prefix client` passes; Demo Mode & custom onboarding render the full Home Hub with Streak, XP, Skill Map, and Stamp Book.  
-*Suggested Commit:* `feat(client): add BrainArcade UI kit, API layer, onboarding, demo mode, and home hub`
+**✅ Checkpoint CP-5:** `npm run build --prefix client` passes; Demo Mode & custom onboarding render the full Home Hub with Streak, XP, Skill Map, and Stamp Book cleanly across **mobile (`375px`), tablet (`768px`), and desktop (`1280px`)** viewports with zero horizontal scroll.  
+*Suggested Commit:* `feat(client): add BrainArcade responsive UI kit, API layer, onboarding, demo mode, and home hub`
 
 ---
 
-### Phase 6: Topic Studio — Brief, Diagram, Audio Spark, Language Switch, Deep Dive & Tutor
-- [ ] **6.1** Build reusable hooks: `useAudioSpark.ts` (TTS fetch + audio element lifecycle) and `useTopicTranslation.ts` (client-side cache per `(topicSlug, targetLang)`).
-- [ ] **6.2** Build `DiagramRenderer.tsx` (BrainArcade-styled Mermaid renderer + automatic `visualNodes` card fallback).
-- [ ] **6.3** Build `AudioSparkPlayer.tsx` (`bulbul:v4-flash` playback + animated waveform bars + timer).
-- [ ] **6.4** Build `VisualBriefView.tsx` (Style switcher, Audio Spark, Analogy + Diagram + Hook, Decision Bar: Deep Dive vs Mastery Quiz).
-- [ ] **6.5** Build `DeepDiveView.tsx` (4 interactive steps + progress meter + Pitfalls + Cheat-Sheet) and `TutorDrawer.tsx` (`sarvam-105b-conversations`).
+### Phase 6: Topic Studio — Brief, Interactive Diagram, Audio Spark, Language Switch, Deep Dive & Tutor
+- [ ] **6.1** Build reusable hooks: `useAudioSpark.ts` (MP3 TTS fetch + audio element lifecycle) and `useTopicTranslation.ts` (client-side cache per `(topicSlug, targetLang)`).
+- [ ] **6.2** Build `DiagramRenderer.tsx` (responsive interactive BrainArcade Concept Diagram: vertical tappable flow on mobile, horizontal/cycle visual on tablet & desktop—100% zero syntax failures).
+- [ ] **6.3** Build `AudioSparkPlayer.tsx` (`bulbul:v4-flash` MP3 playback + animated waveform bars + speed toggle `1x/1.25x` + mobile-compact layout).
+- [ ] **6.4** Build `VisualBriefView.tsx` (Style switcher, Audio Spark, Analogy + Interactive Diagram + Hook, sticky mobile Decision Bar: Deep Dive vs Mastery Quiz).
+- [ ] **6.5** Build `DeepDiveView.tsx` (4 interactive touch-friendly steps + progress meter + Pitfalls + Cheat-Sheet) and `TutorDrawer.tsx` (`sarvam-105b-conversations`, full-screen mobile sheet / side drawer on tablet & desktop).
 
-**✅ Checkpoint CP-6:** Custom & daily topics generate full Visual Briefs with clean diagrams, playable Sarvam Bulbul audio, instant Hindi/Hinglish Mayura translation, 4-step Deep Dive, and working `"Wait, why?"` Tutor Drawer.  
-*Suggested Commit:* `feat(studio): implement Visual Brief, Mermaid diagrams, Bulbul audio, Mayura translation, Deep Dive, and Tutor`
+**✅ Checkpoint CP-6:** Custom & daily topics generate full Visual Briefs with interactive responsive diagrams, playable Sarvam Bulbul MP3 audio, instant Hindi/Hinglish/Tamil Mayura translation, 4-step Deep Dive, and working `"Wait, why?"` Tutor Drawer—verified on mobile, tablet, and desktop.  
+*Suggested Commit:* `feat(studio): implement responsive Visual Brief, interactive diagrams, Bulbul audio, Mayura translation, Deep Dive, and Tutor`
 
 ---
 
-### Phase 7: Mastery Quiz, Voice Feynman Bonus & Stamp Rewards
-- [ ] **7.1** Build `useVoiceRecorder.ts` (clean `MediaRecorder` lifecycle, mic permission handling, duration timer, stream cleanup).
-- [ ] **7.2** Build `VoiceFeynmanCard.tsx` (record 5–25s explanation → `/api/sarvam/stt-grade` → Hinglish/regional transcript + `/10` score + Strength & Missing Point feedback).
-- [ ] **7.3** Build `MasteryQuizView.tsx` (3 scenario MCQs with instant explanations + optional Voice Feynman bonus + submit mastery action).
-- [ ] **7.4** Build `MasteryStampModal.tsx` (Framer Motion rotated `★ MASTERED ★` slam + `canvas-confetti` + XP breakdown + Streak update + 2 clickable next topics) and assemble `TopicStudioPage.tsx` & `App.tsx`.
+### Phase 7: Mastery Quiz, Voice Feynman Bonus, Voice Topic Search & Stamp Rewards
+- [ ] **7.1** Build `useVoiceRecorder.ts` (clean `MediaRecorder` lifecycle supporting Chrome WebM & Safari MP4, mic permission handling, **25-second auto-cap**, stream cleanup).
+- [ ] **7.2** Wire 🎤 **"Speak Any Topic"** voice search into `HomeHubPage` using `useVoiceRecorder` + `saaras:v4`.
+- [ ] **7.3** Build `VoiceFeynmanCard.tsx` (record 5–25s explanation → `/api/sarvam/stt-grade` → Hinglish/regional transcript + `/10` score + Strength & Missing Point feedback).
+- [ ] **7.4** Build `MasteryQuizView.tsx` (3 touch-friendly scenario MCQs with instant explanations + optional Voice Feynman bonus + Quiz Rescue path if MCQ < 2/3).
+- [ ] **7.5** Build `MasteryStampModal.tsx` (responsive Framer Motion rotated `★ MASTERED ★` slam + `canvas-confetti` + XP breakdown + Streak update + 2 clickable next topics) and assemble `TopicStudioPage.tsx` & `App.tsx`.
 
-**✅ Checkpoint CP-7:** End-to-end quiz completion stamps topics `★ MASTERED ★`, increments Streak & XP, lights up the Skill Map node in Mint Green, and adds the stamp to the Home Hub Stamp Book.  
+**✅ Checkpoint CP-7:** End-to-end quiz completion stamps topics `★ MASTERED ★`, increments Streak & XP, lights up the Skill Map node in Mint Green, and works cleanly on phone (`375px`), tablet (`768px`), and desktop (`1280px`).  
 *Suggested Commit:* `feat(quiz): add scenario MCQs, Saaras v4 voice Feynman bonus, and mastery stamp reward loop`
 
 ---
