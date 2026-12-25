@@ -1,12 +1,16 @@
 import { LANGUAGE_CONFIG, SARVAM_MODELS, TUTOR_MODEL_CONFIG } from '../../config/constants.js';
 import type {
   IDailySpark,
+  ILearningPath,
   ITopicBrief,
   ITopicDeepDive,
+  ITopicGame,
   ITopicQuiz,
   ITutorMessage,
   ITutorReply,
   IVoiceGradeResult,
+  IZinePage,
+  GameFormat,
   LearningStyle,
   SkillLevel,
   SupportedLang,
@@ -14,6 +18,7 @@ import type {
 } from '../../types/domain.js';
 import { extractJson } from '../../utils/jsonExtractor.js';
 import { toSlug } from '../../utils/slug.js';
+import { sanitizeTopicGame, sanitizeZinePage } from './gameSanitizers.js';
 import type { ICurriculumProvider } from './interfaces.js';
 import { promptTemplates } from './promptTemplates.js';
 import { getSarvamClient, mapSarvamError } from './sarvamClient.js';
@@ -84,6 +89,207 @@ export class SarvamCurriculumProvider implements ICurriculumProvider {
     };
   }
 
+  async generateLearningPath(params: {
+    fieldsOfStudy: string[];
+    level: SkillLevel;
+    goals: string[];
+  }): Promise<ILearningPath> {
+    const cleanFields = params.fieldsOfStudy.length > 0 ? params.fieldsOfStudy : ['General Science'];
+    const cleanGoals = params.goals.length > 0 ? params.goals : ['Build strong conceptual mastery'];
+
+    const raw = await this.requestJson<{
+      title?: string;
+      description?: string;
+      completionCriteria?: string;
+      modules?: Array<{
+        order?: number;
+        title?: string;
+        summary?: string;
+        estimatedMinutes?: number;
+      }>;
+    }>(
+      promptTemplates.learningPath({
+        fieldsOfStudy: cleanFields,
+        level: params.level,
+        goals: cleanGoals,
+      }),
+      'learning path generation',
+      1100
+    );
+
+    const seenSlugs = new Set<string>();
+    const rawModules = Array.isArray(raw.modules) ? raw.modules : [];
+    const modules = rawModules
+      .map((m, idx) => {
+        const title = String(m.title || '').trim();
+        const slug = toSlug(title);
+        if (!title || !slug || seenSlugs.has(slug)) return null;
+        seenSlugs.add(slug);
+        const mins = Math.max(3, Math.min(10, Math.round(Number(m.estimatedMinutes) || 5)));
+        return {
+          order: idx + 1,
+          slug,
+          title,
+          summary: String(m.summary || `Master the core mental model behind ${title}.`).trim(),
+          estimatedMinutes: mins,
+        };
+      })
+      .filter((m): m is NonNullable<typeof m> => m !== null)
+      .slice(0, 6)
+      .map((m, idx) => ({ ...m, order: idx + 1 }));
+
+    const primaryField = cleanFields[0];
+    const finalModules =
+      modules.length >= 3
+        ? modules
+        : [
+            {
+              order: 1,
+              slug: toSlug(`${primaryField} First Principles`),
+              title: `${primaryField} First Principles`,
+              summary: 'Build rock-solid intuition on the foundational building blocks.',
+              estimatedMinutes: 4,
+            },
+            {
+              order: 2,
+              slug: toSlug(`Core ${primaryField} Mechanics`),
+              title: `Core ${primaryField} Mechanics`,
+              summary: 'Trace how key components interact step by step in practice.',
+              estimatedMinutes: 5,
+            },
+            {
+              order: 3,
+              slug: toSlug(`${primaryField} Trade-Offs`),
+              title: `${primaryField} Trade-Offs`,
+              summary: 'Compare competing approaches and spot where each one shines.',
+              estimatedMinutes: 5,
+            },
+            {
+              order: 4,
+              slug: toSlug(`Applied ${primaryField} Mastery`),
+              title: `Applied ${primaryField} Mastery`,
+              summary: 'Bring everything together on real-world scenarios and edge cases.',
+              estimatedMinutes: 6,
+            },
+          ];
+
+    const estimatedMinutes = finalModules.reduce((acc, m) => acc + m.estimatedMinutes, 0);
+    const title = (raw.title || `${primaryField} Mastery Track`).trim();
+
+    return {
+      id: toSlug(title) || 'recommended-track',
+      title,
+      description: (
+        raw.description ||
+        `A step-by-step ${params.level} track tailored to ${cleanFields.join(' & ')}.`
+      ).trim(),
+      completionCriteria: (
+        raw.completionCriteria ||
+        `Master all ${finalModules.length} modules sequentially (2/3 MCQ or Voice Teach-Back) to complete this track.`
+      ).trim(),
+      estimatedMinutes,
+      recommended: true,
+      focusTag: 'Recommended',
+      modules: finalModules,
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
+  async generateLearningPaths(params: {
+    fieldsOfStudy: string[];
+    level: SkillLevel;
+    goals: string[];
+    excludeTitles?: string[];
+  }): Promise<ILearningPath[]> {
+    const cleanFields = params.fieldsOfStudy.filter(Boolean);
+    if (cleanFields.length === 0) cleanFields.push('Core Concepts');
+    const cleanGoals = params.goals.filter(Boolean);
+    if (cleanGoals.length === 0) cleanGoals.push('Build strong conceptual mastery');
+
+    const raw = await this.requestJson<{
+      paths?: Array<{
+        title?: string;
+        focusTag?: string;
+        description?: string;
+        completionCriteria?: string;
+        recommended?: boolean;
+        modules?: Array<{
+          order?: number;
+          title?: string;
+          summary?: string;
+          estimatedMinutes?: number;
+        }>;
+      }>;
+    }>(
+      promptTemplates.learningPathsCatalog({
+        fieldsOfStudy: cleanFields,
+        level: params.level,
+        goals: cleanGoals,
+        excludeTitles: params.excludeTitles,
+      }),
+      'learning paths catalog generation',
+      2400
+    );
+
+    const rawPaths = Array.isArray(raw.paths) ? raw.paths.slice(0, 3) : [];
+    const seenPathIds = new Set<string>();
+    const generatedAt = new Date().toISOString();
+
+    const parsed: ILearningPath[] = rawPaths
+      .map((p, pIdx): ILearningPath | null => {
+        const title = String(p.title || `${cleanFields[0]} Track ${pIdx + 1}`).trim();
+        let id = toSlug(title) || `track-${pIdx + 1}`;
+        if (seenPathIds.has(id)) id = `${id}-${pIdx + 1}`;
+        seenPathIds.add(id);
+
+        const seenSlugs = new Set<string>();
+        const mods = (Array.isArray(p.modules) ? p.modules : [])
+          .map((m, idx) => {
+            const mTitle = String(m.title || '').trim();
+            const slug = toSlug(mTitle);
+            if (!mTitle || !slug || seenSlugs.has(slug)) return null;
+            seenSlugs.add(slug);
+            return {
+              order: idx + 1,
+              slug,
+              title: mTitle,
+              summary: String(m.summary || `Master the core mental model behind ${mTitle}.`).trim(),
+              estimatedMinutes: Math.max(3, Math.min(10, Math.round(Number(m.estimatedMinutes) || 5))),
+            };
+          })
+          .filter((m): m is NonNullable<typeof m> => m !== null)
+          .slice(0, 6)
+          .map((m, idx) => ({ ...m, order: idx + 1 }));
+
+        if (mods.length < 3) return null;
+
+        return {
+          id,
+          title,
+          focusTag: String(p.focusTag || (pIdx === 0 ? 'Recommended' : 'Tailored Track')).trim(),
+          description: String(
+            p.description || `A structured ${params.level} path tailored to ${cleanFields.join(' & ')}.`
+          ).trim(),
+          completionCriteria: String(
+            p.completionCriteria ||
+              `Master all ${mods.length} modules sequentially (2/3 MCQ or Voice Teach-Back) to complete this track.`
+          ).trim(),
+          estimatedMinutes: mods.reduce((acc, m) => acc + m.estimatedMinutes, 0),
+          recommended: pIdx === 0,
+          modules: mods,
+          generatedAt,
+        };
+      })
+      .filter((p): p is ILearningPath => p !== null);
+
+    if (parsed.length >= 2) {
+      return parsed;
+    }
+
+    const single = await this.generateLearningPath(params);
+    return [single];
+  }
+
   async generateTopicBrief(params: {
     topicTitle: string;
     fieldOfStudy: string;
@@ -93,7 +299,7 @@ export class SarvamCurriculumProvider implements ICurriculumProvider {
     const raw = await this.requestJson<ITopicBrief>(
       promptTemplates.topicBrief(params),
       'visual brief generation',
-      1800
+      2200
     );
 
     const validLayouts = new Set(['flow', 'cycle', 'compare']);
@@ -110,6 +316,12 @@ export class SarvamCurriculumProvider implements ICurriculumProvider {
               | 'process'
               | 'highlight'
               | 'outcome',
+            ...(typeof n.sampleState === 'string' && n.sampleState.trim()
+              ? { sampleState: n.sampleState.trim() }
+              : {}),
+            ...(typeof n.whatIfBroken === 'string' && n.whatIfBroken.trim()
+              ? { whatIfBroken: n.whatIfBroken.trim() }
+              : {}),
           }))
         : [
             { id: 'n1', label: 'Core Input', detail: `Starting point of ${params.topicTitle}.`, role: 'start' as const },
@@ -136,7 +348,10 @@ export class SarvamCurriculumProvider implements ICurriculumProvider {
           | 'flow'
           | 'cycle'
           | 'compare',
-        caption: raw.diagram?.caption || 'Tap any node to inspect how each piece connects',
+        caption: raw.diagram?.caption || 'Step through the live simulation to see how data transforms',
+        ...(typeof raw.diagram?.exampleInput === 'string' && raw.diagram.exampleInput.trim()
+          ? { exampleInput: raw.diagram.exampleInput.trim() }
+          : {}),
         nodes,
         edges,
       },
@@ -182,15 +397,23 @@ export class SarvamCurriculumProvider implements ICurriculumProvider {
     topicTitle: string;
     level: SkillLevel;
     style: LearningStyle;
+    questionCount?: number;
+    excludeQuestions?: string[];
   }): Promise<ITopicQuiz> {
+    const targetCount = Math.max(3, Math.min(10, Math.round(params.questionCount ?? 3)));
+    const maxTokens = Math.min(4200, 1400 + targetCount * 300);
     const raw = await this.requestJson<ITopicQuiz>(
-      promptTemplates.topicQuiz(params),
+      promptTemplates.topicQuiz({
+        ...params,
+        questionCount: targetCount,
+      }),
       'mastery quiz generation',
-      1800
+      maxTokens
     );
 
+    const uniqueSalt = Date.now().toString(36).slice(-4);
     const questions = Array.isArray(raw.questions)
-      ? raw.questions.slice(0, 3).map((q, idx) => {
+      ? raw.questions.slice(0, targetCount).map((q, idx) => {
           const opts = Array.isArray(q.options) && q.options.length === 4
             ? (q.options.map(String) as [string, string, string, string])
             : (['Option A', 'Option B', 'Option C', 'Option D'] as [string, string, string, string]);
@@ -198,7 +421,7 @@ export class SarvamCurriculumProvider implements ICurriculumProvider {
             ? q.correctIndex
             : 0;
           return {
-            id: q.id || `q${idx + 1}`,
+            id: `${q.id || `q${idx + 1}`}-${uniqueSalt}`,
             scenario: q.scenario || `Scenario question ${idx + 1} on ${params.topicTitle}`,
             options: opts,
             correctIndex: ci,
@@ -216,6 +439,55 @@ export class SarvamCurriculumProvider implements ICurriculumProvider {
         ? raw.expectedConcepts.slice(0, 4)
         : [`Core intuition of ${params.topicTitle}`],
     };
+  }
+
+  async generateTopicGame(params: {
+    topicTitle: string;
+    level: SkillLevel;
+    style: LearningStyle;
+    format: GameFormat;
+  }): Promise<ITopicGame> {
+    try {
+      const raw = await this.requestJson<unknown>(
+        promptTemplates.miniGame({ topicTitle: params.topicTitle, level: params.level, format: params.format }),
+        `${params.format} game generation`,
+        1600
+      );
+      const sanitized = sanitizeTopicGame(params.format, raw);
+      if (sanitized) return sanitized;
+
+      // Structurally unusable payload → one clean fallback attempt as Memory Pairs
+      // (always constructible from any topic).
+      const fallbackRaw = await this.requestJson<unknown>(
+        promptTemplates.miniGame({ topicTitle: params.topicTitle, level: params.level, format: 'memory-pairs' }),
+        'memory pairs fallback game generation',
+        1200
+      );
+      const fallback = sanitizeTopicGame('memory-pairs', fallbackRaw);
+      if (fallback) return fallback;
+
+      throw new Error('Unusable mini-game payload after fallback.');
+    } catch (err) {
+      throw mapSarvamError(err, `${params.format} game generation`);
+    }
+  }
+
+  async generateZinePage(params: {
+    topicTitle: string;
+    fieldOfStudy: string;
+    level: SkillLevel;
+  }): Promise<IZinePage> {
+    try {
+      const raw = await this.requestJson<unknown>(
+        promptTemplates.zinePage(params),
+        'study zine page generation',
+        1200
+      );
+      // The zine sanitizer always returns a usable page (fallback panels when AI output is broken).
+      return sanitizeZinePage(raw, params.topicTitle);
+    } catch (err) {
+      throw mapSarvamError(err, 'study zine page generation');
+    }
   }
 
   async chatWithTutor(params: {

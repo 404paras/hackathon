@@ -1,4 +1,4 @@
-import type { LearningStyle, SupportedLang, TutorModelId } from '../types/domain.js';
+import type { GameFormat, LearningStyle, SupportedLang, TutorModelId } from '../types/domain.js';
 
 /**
  * Verified current Sarvam AI model IDs (all tested live against sarvamai@1.1.25).
@@ -173,4 +173,37 @@ export const GAMIFICATION_CONFIG = {
   XP_PER_CORRECT_MCQ: 20,
   XP_MASTERY_BONUS: 30,
   XP_VOICE_MULTIPLIER: 4, // up to +40 XP for 10/10 clarity
+  XP_VOICE_MAX: 40,
+  XP_GAME_COMPLETE: 15, // one-time bonus per (user, topic, game format)
 } as const;
+
+/**
+ * Proportional MCQ mastery pass threshold for dynamic quiz sizes (3..10):
+ * 3 -> 2, 5 -> 4, 7 -> 5, 10 -> 7.
+ */
+export function getMinMcqToPass(totalQuestions: number): number {
+  const safeTotal = Math.max(1, Math.min(10, Math.round(totalQuestions)));
+  if (safeTotal <= 3) return Math.min(safeTotal, GAMIFICATION_CONFIG.MIN_MCQ_TO_PASS);
+  return Math.max(2, Math.ceil(safeTotal * 0.65));
+}
+
+export interface GameFormatMeta {
+  format: GameFormat;
+  label: string;
+  timeLimitSec: number;
+}
+
+/**
+ * Declarative registry of playable arcade cabinets (Open/Closed Principle).
+ * Add a new cabinet by adding one entry here plus a prompt + sanitizer.
+ */
+export const GAME_FORMAT_CONFIG: Record<GameFormat, GameFormatMeta> = {
+  'sort-rush': { format: 'sort-rush', label: 'Sort Rush', timeLimitSec: 75 },
+  'pipeline-builder': { format: 'pipeline-builder', label: 'Pipeline Builder', timeLimitSec: 120 },
+  'myth-buster': { format: 'myth-buster', label: 'Myth Buster', timeLimitSec: 100 },
+  'cloze-blitz': { format: 'cloze-blitz', label: 'Cloze Blitz', timeLimitSec: 100 },
+  'memory-pairs': { format: 'memory-pairs', label: 'Memory Pairs', timeLimitSec: 150 },
+};
+
+/** Ordered list of every supported cabinet format. */
+export const GAME_FORMATS = Object.keys(GAME_FORMAT_CONFIG) as GameFormat[];

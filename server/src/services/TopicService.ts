@@ -5,11 +5,14 @@ import type {
   IUserRepository,
 } from '../repositories/interfaces.js';
 import type {
+  GameFormat,
   IDailySpark,
   ITopic,
   ITopicDeepDive,
+  ITopicGame,
   ITopicQuiz,
   IUserProgress,
+  IZinePage,
   LearningStyle,
 } from '../types/domain.js';
 import { AppError } from '../utils/AppError.js';
@@ -17,8 +20,9 @@ import { getTodayDateString } from '../utils/date.js';
 import { toSlug } from '../utils/slug.js';
 
 /**
- * Orchestrates personalized Daily Sparks, Visual Briefs, 4-Step Deep Dives, and Quizzes
- * with credit-saving cache lookup before calling Sarvam AI (SRP + DIP).
+ * Orchestrates personalized Daily Sparks, Visual Briefs, Deep Dives, Quizzes,
+ * mini-game cabinets, and Study Zine pages with credit-saving cache lookup
+ * before calling Sarvam AI (SRP + DIP).
  */
 export class TopicService {
   constructor(
@@ -37,19 +41,27 @@ export class TopicService {
     if (!user) throw new AppError('User not found.', 404, 'USER_NOT_FOUND');
 
     const today = getTodayDateString();
+    const progress = await this.progressRepo.listByUser(user.id);
+    const masteredSlugs = new Set(
+      progress.filter((p) => p.status === 'mastered').map((p) => p.topicSlug)
+    );
+
     if (!params.shuffle && user.dailySparkTitle && user.dailySparkDate === today) {
+      const slug = toSlug(user.dailySparkTitle);
+      const completedToday = user.lastActiveDate === today || masteredSlugs.has(slug);
       return {
         title: user.dailySparkTitle,
-        slug: toSlug(user.dailySparkTitle),
+        slug,
         teaser:
           user.dailySparkTeaser ||
           `A bite-sized 60-second visual brief tailored to ${user.fieldOfStudy}.`,
         estimatedSeconds: 60,
-        tags: [user.fieldOfStudy.split('—')[0].trim(), '60s Brief', 'Audio Spark'],
+        tags: [user.fieldOfStudy.split(/[,—]/)[0].trim(), 'Daily Streak', '60s Brief'],
+        completedToday,
+        streakEligible: user.lastActiveDate !== today,
       };
     }
 
-    const progress = await this.progressRepo.listByUser(user.id);
     const exclude = Array.from(
       new Set([
         ...params.excludeTitles,
@@ -58,12 +70,35 @@ export class TopicService {
       ])
     );
 
-    const spark = await this.curriculumAI.generateDailySpark({
-      fieldOfStudy: user.fieldOfStudy,
-      level: user.level,
-      goal: user.goal,
-      excludeTitles: exclude,
-    });
+    let spark: IDailySpark;
+    try {
+      spark = await this.curriculumAI.generateDailySpark({
+        fieldOfStudy: user.fieldOfStudy,
+        level: user.level,
+        goal: user.goal,
+        excludeTitles: exclude,
+      });
+    } catch {
+      // Resilient fallback from unmastered learning-path modules or field fundamentals
+      const candidateFromPaths = (user.learningPaths ?? (user.learningPath ? [user.learningPath] : []))
+        .flatMap((p) => p.modules)
+        .find(
+          (m) =>
+            !masteredSlugs.has(m.slug) &&
+            !exclude.some((ex) => toSlug(ex) === m.slug)
+        );
+      const primaryField = (user.fieldsOfStudy?.[0] || user.fieldOfStudy).split(/[,—]/)[0].trim();
+      const title = candidateFromPaths?.title || `${primaryField} Mental Models`;
+      spark = {
+        title,
+        slug: toSlug(title),
+        teaser:
+          candidateFromPaths?.summary ||
+          `Master a high-leverage ${primaryField} idea in 60 seconds and secure today's streak!`,
+        estimatedSeconds: 60,
+        tags: [primaryField, 'Daily Streak', '60s Brief'],
+      };
+    }
 
     await this.userRepo.updateById(user.id, {
       dailySparkTitle: spark.title,
@@ -71,7 +106,11 @@ export class TopicService {
       dailySparkDate: today,
     });
 
-    return spark;
+    return {
+      ...spark,
+      completedToday: user.lastActiveDate === today || masteredSlugs.has(spark.slug),
+      streakEligible: user.lastActiveDate !== today,
+    };
   }
 
   async getOrGenerateBrief(params: {
@@ -154,13 +193,24 @@ export class TopicService {
     userId: string;
     topicTitle: string;
     style: LearningStyle;
+    questionCount?: number;
+    excludeQuestions?: string[];
+    forceFresh?: boolean;
   }): Promise<ITopicQuiz> {
     const user = await this.userRepo.findById(params.userId);
     if (!user) throw new AppError('User not found.', 404, 'USER_NOT_FOUND');
 
+    const targetCount = Math.max(3, Math.min(10, Math.round(params.questionCount ?? 3)));
+    const excludeQuestions = params.excludeQuestions ?? [];
     const slug = toSlug(params.topicTitle);
     const cached = await this.topicRepo.findByKey(slug, user.level, params.style);
-    if (cached?.quiz && cached.quiz.questions.length > 0) {
+
+    if (
+      !params.forceFresh &&
+      excludeQuestions.length === 0 &&
+      cached?.quiz &&
+      cached.quiz.questions.length === targetCount
+    ) {
       return cached.quiz;
     }
 
@@ -168,10 +218,69 @@ export class TopicService {
       topicTitle: params.topicTitle,
       level: user.level,
       style: params.style,
+      questionCount: targetCount,
+      excludeQuestions,
     });
 
-    await this.topicRepo.saveQuiz(slug, user.level, params.style, quiz);
+    if (!params.forceFresh && excludeQuestions.length === 0 && targetCount === 3) {
+      await this.topicRepo.saveQuiz(slug, user.level, params.style, quiz);
+    }
     return quiz;
+  }
+
+  /**
+   * Return the cached mini-game cabinet for a topic/format, or generate it via
+   * sarvam-105b and cache it by (slug, level, style, format) for instant replays.
+   */
+  async getOrGenerateGame(params: {
+    userId: string;
+    topicTitle: string;
+    style: LearningStyle;
+    format: GameFormat;
+  }): Promise<ITopicGame> {
+    const user = await this.userRepo.findById(params.userId);
+    if (!user) throw new AppError('User not found.', 404, 'USER_NOT_FOUND');
+
+    const slug = toSlug(params.topicTitle);
+    const cached = await this.topicRepo.findByKey(slug, user.level, params.style);
+    const cachedGame = cached?.games?.[params.format];
+    if (cachedGame) return cachedGame;
+
+    const game = await this.curriculumAI.generateTopicGame({
+      topicTitle: params.topicTitle,
+      level: user.level,
+      style: params.style,
+      format: params.format,
+    });
+
+    await this.topicRepo.saveGame(slug, user.level, params.style, params.format, game);
+    return game;
+  }
+
+  /**
+   * Return the cached Study Zine comic page for a topic, or mint a fresh one
+   * via sarvam-105b and cache it by (slug, level, style).
+   */
+  async getOrGenerateZine(params: {
+    userId: string;
+    topicTitle: string;
+    style: LearningStyle;
+  }): Promise<IZinePage> {
+    const user = await this.userRepo.findById(params.userId);
+    if (!user) throw new AppError('User not found.', 404, 'USER_NOT_FOUND');
+
+    const slug = toSlug(params.topicTitle);
+    const cached = await this.topicRepo.findByKey(slug, user.level, params.style);
+    if (cached?.zine) return cached.zine;
+
+    const zine = await this.curriculumAI.generateZinePage({
+      topicTitle: params.topicTitle,
+      fieldOfStudy: user.fieldOfStudy,
+      level: user.level,
+    });
+
+    await this.topicRepo.saveZine(slug, user.level, params.style, zine);
+    return zine;
   }
 
   private async markDeepDiveViewed(userId: string, slug: string, title: string): Promise<void> {

@@ -18,6 +18,7 @@ interface ArcadeDropdownProps<T extends string> {
   icon?: ReactNode;
   triggerTone?: 'lavender' | 'white' | 'yellow' | 'mint';
   align?: 'left' | 'right';
+  direction?: 'down' | 'up';
   compact?: boolean;
   fullWidth?: boolean;
   menuWidthClass?: string;
@@ -42,6 +43,7 @@ export function ArcadeDropdown<T extends string>({
   icon,
   triggerTone = 'white',
   align = 'left',
+  direction = 'down',
   compact = false,
   fullWidth = false,
   menuWidthClass = 'w-64',
@@ -102,9 +104,11 @@ export function ArcadeDropdown<T extends string>({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.98 }}
             transition={{ duration: 0.14 }}
-            className={`absolute z-50 mt-2 max-h-80 overflow-y-auto rounded-2xl border-[2.5px] border-[#111111] bg-[#FFFDF5] p-1.5 shadow-[5px_5px_0_#111] ${
-              fullWidth ? 'w-full min-w-[240px]' : menuWidthClass
-            } ${align === 'right' ? 'right-0' : 'left-0'}`}
+            className={`absolute z-50 max-h-72 overflow-y-auto rounded-2xl border-[2.5px] border-[#111111] bg-[#FFFDF5] p-1.5 shadow-[5px_5px_0_#111] ${
+              direction === 'up' ? 'bottom-full mb-2' : 'top-full mt-2'
+            } ${fullWidth ? 'w-full min-w-[240px]' : menuWidthClass} ${
+              align === 'right' ? 'right-0' : 'left-0'
+            }`}
           >
             {items.map((item) => {
               const selected = item.value === value;

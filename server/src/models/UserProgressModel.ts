@@ -17,6 +17,10 @@ const UserProgressSchema = new Schema(
     voiceFeedback: { type: String, default: null },
     xpEarned: { type: Number, default: 0 },
     masteredAt: { type: String, default: null },
+    /** Arcade cabinet formats cleared (XP claimed once per format). */
+    gamesPlayed: { type: [String], default: [] },
+    /** Whether the learner collected this topic's comic page into their Study Zine. */
+    zineCollected: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

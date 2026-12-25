@@ -4,16 +4,19 @@ import {
   ArrowRight,
   BookmarkCheck,
   CheckSquare,
+  ChevronDown,
   HelpCircle,
   Loader2,
+  Repeat,
   Sparkles,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArcadeBadge } from '../../components/ui/ArcadeBadge';
 import { ArcadeButton } from '../../components/ui/ArcadeButton';
 import { ArcadeCard } from '../../components/ui/ArcadeCard';
 import { getUi } from '../../config/i18n';
 import type { SupportedLang, TopicDeepDive } from '../../types';
+import { AudioSparkPlayer } from './AudioSparkPlayer';
 
 interface DeepDiveViewProps {
   topicTitle: string;
@@ -25,9 +28,10 @@ interface DeepDiveViewProps {
 }
 
 /**
- * Adaptive Full Deep Dive study deck supporting dynamic step counts (3–6 steps)
- * based on natural topic complexity, with worked examples, pitfalls, cheat-sheet,
- * live Comfort Language translation, and inline micro-tutor triggers.
+ * Adaptive Full Deep Dive study deck supporting dynamic step counts (3–6 steps),
+ * per-step Sarvam Bulbul v4 voice narration with optional Auto-Next hands-free study,
+ * Pitfalls & Cheat-Sheet audio summary, live Comfort Language translation,
+ * and inline micro-tutor triggers.
  */
 export function DeepDiveView({
   topicTitle,
@@ -39,15 +43,63 @@ export function DeepDiveView({
 }: DeepDiveViewProps) {
   const ui = getUi(language);
   const [stepIdx, setStepIdx] = useState(0);
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [autoNextVoice, setAutoNextVoice] = useState(false);
+  const [autoPlayKey, setAutoPlayKey] = useState<string | null>(null);
   const steps = deepDive.steps || [];
 
   useEffect(() => {
     setStepIdx(0);
+    setSummaryOpen(false);
+    setAutoPlayKey(null);
   }, [topicTitle]);
 
   const safeIdx = Math.min(stepIdx, Math.max(0, steps.length - 1));
+  const isFinalStep = steps.length > 0 && safeIdx === steps.length - 1;
   const current = steps[safeIdx] ?? steps[0];
   const progressPct = steps.length > 0 ? Math.round(((safeIdx + 1) / steps.length) * 100) : 100;
+
+  useEffect(() => {
+    if (isFinalStep) setSummaryOpen(true);
+  }, [isFinalStep]);
+
+  // Clean spoken narration script for the active Deep Dive step
+  const stepAudioScript = useMemo(() => {
+    if (!current) return '';
+    return [
+      `Step ${current.stepNumber}: ${current.title}.`,
+      current.explanation,
+      current.example ? `Concrete example: ${current.example}` : '',
+      current.keyTakeaway ? `Key takeaway: ${current.keyTakeaway}` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+  }, [current]);
+
+  // Spoken narration script for Common Pitfalls & Quick Cheat-Sheet
+  const summaryAudioScript = useMemo(() => {
+    const pitfalls = deepDive.commonPitfalls.join('. ');
+    const cheat = deepDive.cheatSheet.join('. ');
+    return [
+      `${topicTitle} summary.`,
+      pitfalls ? `Common pitfalls to avoid: ${pitfalls}.` : '',
+      cheat ? `Quick cheat-sheet: ${cheat}.` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+  }, [deepDive.cheatSheet, deepDive.commonPitfalls, topicTitle]);
+
+  const handleStepAudioEnded = useCallback(() => {
+    if (!autoNextVoice) return;
+    setStepIdx((prev) => {
+      if (prev < steps.length - 1) {
+        const nextIdx = prev + 1;
+        setAutoPlayKey(`${topicTitle}::step-${nextIdx}::${Date.now()}`);
+        return nextIdx;
+      }
+      return prev;
+    });
+  }, [autoNextVoice, steps.length, topicTitle]);
 
   if (!current) return null;
 
@@ -67,7 +119,9 @@ export function DeepDiveView({
               </ArcadeBadge>
             )}
           </div>
-          <span className="font-mono text-xs font-extrabold">{progressPct}% {ui.completePct}</span>
+          <span className="font-mono text-xs font-extrabold">
+            {progressPct}% {ui.completePct}
+          </span>
         </div>
 
         {/* Chunky Progress Bar */}
@@ -84,7 +138,10 @@ export function DeepDiveView({
             <button
               key={`${s.stepNumber}-${idx}`}
               type="button"
-              onClick={() => setStepIdx(idx)}
+              onClick={() => {
+                setAutoPlayKey(null);
+                setStepIdx(idx);
+              }}
               title={s.title}
               className={`min-w-[54px] flex-1 rounded-xl border-2 border-[#111] px-2.5 py-2 font-mono text-xs font-extrabold cursor-pointer transition ${
                 idx === safeIdx
@@ -122,6 +179,30 @@ export function DeepDiveView({
           </button>
         </div>
 
+        {/* Hands-Free Step Voice Narration Player */}
+        <AudioSparkPlayer
+          compact
+          title={`Listen to Step 0${current.stepNumber}`}
+          script={stepAudioScript}
+          languageCode={language}
+          translating={translating}
+          onEnded={handleStepAudioEnded}
+          autoPlayKey={autoPlayKey}
+          headerExtra={
+            <button
+              type="button"
+              onClick={() => setAutoNextVoice((v) => !v)}
+              title="Automatically advance and narrate the next step when this step ends"
+              className={`inline-flex items-center gap-1 rounded-full border-2 border-[#111] px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase cursor-pointer transition ${
+                autoNextVoice ? 'bg-[#FFE866]' : 'bg-white hover:bg-[#FFFDF5]'
+              }`}
+            >
+              <Repeat className="h-3 w-3" />
+              Auto-Next {autoNextVoice ? 'ON' : 'OFF'}
+            </button>
+          }
+        />
+
         <p className="text-sm sm:text-base leading-relaxed text-[#222]">{current.explanation}</p>
 
         {/* Worked Example Box */}
@@ -146,7 +227,10 @@ export function DeepDiveView({
           <ArcadeButton
             variant="white"
             disabled={safeIdx === 0}
-            onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
+            onClick={() => {
+              setAutoPlayKey(null);
+              setStepIdx((i) => Math.max(0, i - 1));
+            }}
           >
             <ArrowLeft className="h-4 w-4" />
             {ui.prev}
@@ -155,14 +239,21 @@ export function DeepDiveView({
           {safeIdx < steps.length - 1 ? (
             <ArcadeButton
               variant="ink"
-              onClick={() => setStepIdx((i) => Math.min(steps.length - 1, i + 1))}
+              onClick={() => {
+                setAutoPlayKey(null);
+                setStepIdx((i) => Math.min(steps.length - 1, i + 1));
+              }}
               className="flex-1 sm:flex-none sm:px-6"
             >
               {ui.nextStep}
               <ArrowRight className="h-4 w-4" />
             </ArcadeButton>
           ) : (
-            <ArcadeButton variant="coral" onClick={onOpenQuiz} className="flex-1 sm:flex-none sm:px-6">
+            <ArcadeButton
+              variant="coral"
+              onClick={onOpenQuiz}
+              className="flex-1 sm:flex-none sm:px-6"
+            >
               <CheckSquare className="h-4 w-4" />
               {ui.takeMasteryQuiz}
             </ArcadeButton>
@@ -170,37 +261,70 @@ export function DeepDiveView({
         </div>
       </ArcadeCard>
 
-      {/* Pitfalls & Cheat-Sheet Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <ArcadeCard tone="coral">
-          <div className="flex items-center gap-2 font-display text-base font-extrabold mb-3">
-            <AlertTriangle className="h-5 w-5 text-[#111]" />
-            {ui.commonPitfalls}
+      {/* Collapsible Pitfalls & Cheat-Sheet Drawer with Voice Summary */}
+      <div className="rounded-2xl border-[2.5px] border-[#111] bg-white shadow-[4px_4px_0_#111] overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setSummaryOpen((o) => !o)}
+          className="flex w-full items-center justify-between gap-2 px-4 py-3.5 text-left cursor-pointer hover:bg-[#FFFDF5] transition"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <BookmarkCheck className="h-4 w-4 text-[#047857]" />
+            <span className="font-display text-sm sm:text-base font-extrabold">
+              {ui.commonPitfalls} & {ui.quickCheatSheet}
+            </span>
+            <span className="font-mono text-[10px] font-bold uppercase text-[#555]">
+              ({deepDive.commonPitfalls.length + deepDive.cheatSheet.length} key points)
+            </span>
           </div>
-          <ul className="space-y-2 text-sm text-[#111]">
-            {deepDive.commonPitfalls.map((pitfall, idx) => (
-              <li key={idx} className="flex items-start gap-2">
-                <span className="font-mono font-extrabold">×</span>
-                <span>{pitfall}</span>
-              </li>
-            ))}
-          </ul>
-        </ArcadeCard>
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 transition-transform ${summaryOpen ? 'rotate-180' : ''}`}
+          />
+        </button>
 
-        <ArcadeCard tone="mint">
-          <div className="flex items-center gap-2 font-display text-base font-extrabold mb-3">
-            <BookmarkCheck className="h-5 w-5 text-[#111]" />
-            {ui.quickCheatSheet}
+        {summaryOpen && (
+          <div className="border-t-2 border-[#111] bg-[#FFFDF5] p-4 space-y-4">
+            <AudioSparkPlayer
+              compact
+              title="Listen to Pitfalls & Cheat-Sheet"
+              script={summaryAudioScript}
+              languageCode={language}
+              translating={translating}
+            />
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="rounded-xl border-2 border-[#111] bg-[#FFE1D9]/65 p-3.5">
+                <div className="flex items-center gap-2 font-display text-sm font-extrabold mb-2">
+                  <AlertTriangle className="h-4 w-4 text-[#B91C1C]" />
+                  {ui.commonPitfalls}
+                </div>
+                <ul className="space-y-1.5 text-xs sm:text-sm text-[#111]">
+                  {deepDive.commonPitfalls.map((pitfall, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <span className="font-mono font-extrabold">×</span>
+                      <span>{pitfall}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="rounded-xl border-2 border-[#111] bg-[#A7F3D0]/65 p-3.5">
+                <div className="flex items-center gap-2 font-display text-sm font-extrabold mb-2">
+                  <BookmarkCheck className="h-4 w-4 text-[#047857]" />
+                  {ui.quickCheatSheet}
+                </div>
+                <ul className="space-y-1.5 text-xs sm:text-sm text-[#111]">
+                  {deepDive.cheatSheet.map((bullet, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <span className="font-mono font-extrabold">✓</span>
+                      <span>{bullet}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
           </div>
-          <ul className="space-y-2 text-sm text-[#111]">
-            {deepDive.cheatSheet.map((bullet, idx) => (
-              <li key={idx} className="flex items-start gap-2">
-                <span className="font-mono font-extrabold">✓</span>
-                <span>{bullet}</span>
-              </li>
-            ))}
-          </ul>
-        </ArcadeCard>
+        )}
       </div>
     </div>
   );

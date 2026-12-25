@@ -1,5 +1,5 @@
-import { LANGUAGE_CONFIG, STYLE_CONFIG } from '../../config/constants.js';
-import type { LearningStyle, SkillLevel, SupportedLang } from '../../types/domain.js';
+import { GAME_FORMAT_CONFIG, LANGUAGE_CONFIG, STYLE_CONFIG } from '../../config/constants.js';
+import type { GameFormat, LearningStyle, SkillLevel, SupportedLang } from '../../types/domain.js';
 
 /**
  * Centralized prompt templates for BrainArcade's Sarvam AI curriculum & tutor engine.
@@ -26,6 +26,77 @@ Return ONLY valid JSON with these exact keys:
 }`;
   },
 
+  learningPathsCatalog(params: {
+    fieldsOfStudy: string[];
+    level: SkillLevel;
+    goals: string[];
+    excludeTitles?: string[];
+  }): string {
+    const fieldsStr = params.fieldsOfStudy.join(', ');
+    const goalsStr = params.goals.join(' & ');
+    const excluded = (params.excludeTitles ?? []).filter(Boolean).slice(0, 10);
+    const excludeClause = excluded.length
+      ? `\nIMPORTANT — FRESH PATHS: Do NOT repeat or lightly rename these previous tracks: ${excluded.join(', ')}. Propose 3 fresh, distinct learning angles for "${fieldsStr}".\n`
+      : '';
+    return `Design 3 distinct, tightly sequenced 5-module Learning Paths for a ${params.level} learner focused on "${fieldsStr}" with goal(s): "${goalsStr}".${excludeClause}
+- Path 1 (recommended: true): Best-fit flagship track directly targeting their primary field & goal.
+- Path 2 (recommended: false): Deep Foundations or Secondary-Field focus track.
+- Path 3 (recommended: false): Practical Applied / Real-World Problem-Solving Sprint track.
+
+Return ONLY valid JSON with this exact structure:
+{
+  "paths": [
+    {
+      "title": "Short motivating track name (3-6 words)",
+      "focusTag": "2-3 word label (e.g., 'Recommended · Core', 'Deep Foundations', 'Applied Sprint')",
+      "description": "1 crisp sentence describing what the learner will master",
+      "completionCriteria": "Master all 5 modules sequentially (2/3 MCQ or Voice Teach-Back) to complete this track.",
+      "recommended": true,
+      "modules": [
+        {
+          "order": 1,
+          "title": "Concise 2-4 word topic name",
+          "summary": "1 vivid sentence (max 110 chars)",
+          "estimatedMinutes": 5
+        }
+      ]
+    }
+  ]
+}
+Rules:
+- Return EXACTLY 3 distinct paths, each with 5 concrete ordered modules (estimatedMinutes 3-7).`;
+  },
+
+  learningPath(params: {
+    fieldsOfStudy: string[];
+    level: SkillLevel;
+    goals: string[];
+  }): string {
+    const fieldsStr = params.fieldsOfStudy.join(', ');
+    const goalsStr = params.goals.join(' & ');
+    return `Design a tightly sequenced 5-module Learning Path for a ${params.level} learner focused on "${fieldsStr}" with goal(s): "${goalsStr}".
+Each module must build naturally on the previous one (foundation -> core mechanics -> practical trade-offs -> real-world mastery).
+
+Return ONLY valid JSON with these exact keys:
+{
+  "title": "Short motivating track name (3-6 words, e.g., 'Math & AI Intuition Track')",
+  "description": "1 crisp sentence describing what the learner will master by finishing this track",
+  "completionCriteria": "Master all 5 modules via the Mastery Quiz (2/3 MCQ or Voice Teach-Back) to complete this track.",
+  "modules": [
+    {
+      "order": 1,
+      "title": "Concise 2-4 word topic name",
+      "summary": "1 vivid sentence (max 110 chars) explaining what unlocks in this module",
+      "estimatedMinutes": 4
+    }
+  ]
+}
+Rules:
+- Return EXACTLY 5 distinct, concrete, learnable modules ordered from foundational (1) to applied (5).
+- estimatedMinutes per module must be an integer between 3 and 7.
+- If multiple fields are selected (e.g., Math + AI), weave them cohesively across the 5 modules.`;
+  },
+
   topicBrief(params: {
     topicTitle: string;
     fieldOfStudy: string;
@@ -45,18 +116,19 @@ Return ONLY valid JSON with these exact keys:
   "diagram": {
     "layout": "flow",
     "caption": "Short instruction telling the user what this visual shows",
+    "exampleInput": "A concrete real-world input traced step-by-step (e.g., Sentence: 'The cat sat' or Request: user_42)",
     "nodes": [
-      { "id": "n1", "label": "Short 2-3 word label", "detail": "1 crisp sentence explaining this step", "role": "start" },
-      { "id": "n2", "label": "Short label", "detail": "1 crisp sentence", "role": "process" },
-      { "id": "n3", "label": "Short label", "detail": "1 crisp sentence", "role": "highlight" },
-      { "id": "n4", "label": "Short label", "detail": "1 crisp sentence", "role": "process" },
-      { "id": "n5", "label": "Short label", "detail": "1 crisp sentence", "role": "outcome" }
+      {
+        "id": "n1",
+        "label": "Short 2-3 word label",
+        "detail": "1 crisp sentence explaining what happens here",
+        "role": "start",
+        "sampleState": "Compact concrete snapshot of exampleInput at this stage (max 55 chars)",
+        "whatIfBroken": "1 concrete sentence explaining what goes wrong if you skip or break this step"
+      }
     ],
     "edges": [
-      { "from": "n1", "to": "n2", "label": "1-2 words" },
-      { "from": "n2", "to": "n3", "label": "1-2 words" },
-      { "from": "n3", "to": "n4", "label": "1-2 words" },
-      { "from": "n4", "to": "n5", "label": "1-2 words" }
+      { "from": "n1", "to": "n2", "label": "1-2 words" }
     ]
   },
   "realWorldHook": "2 compelling sentences naming real companies, products, or real-world cases where this shines",
@@ -65,7 +137,8 @@ Return ONLY valid JSON with these exact keys:
 }
 Notes:
 - diagram.layout must be one of "flow", "cycle", or "compare" (use "cycle" for circular/loop concepts, "compare" for A vs B, "flow" for pipelines).
-- Provide 4 or 5 nodes in diagram.nodes; each node role must be one of "start", "process", "highlight", "outcome".`;
+- Provide 4 or 5 nodes in diagram.nodes; each node role must be one of "start", "process", "highlight", "outcome".
+- Every node MUST include a concrete, specific sampleState and whatIfBroken tied directly to diagram.exampleInput.`;
   },
 
   topicDeepDive(params: {
@@ -102,9 +175,23 @@ Return ONLY valid JSON with these exact keys:
 Ensure stepNumber increments sequentially starting at 1 (1..N where 3 <= N <= 6).`;
   },
 
-  topicQuiz(params: { topicTitle: string; level: SkillLevel; style: LearningStyle }): string {
+  topicQuiz(params: {
+    topicTitle: string;
+    level: SkillLevel;
+    style: LearningStyle;
+    questionCount?: number;
+    excludeQuestions?: string[];
+  }): string {
+    const count = Math.max(3, Math.min(10, Math.round(params.questionCount ?? 3)));
+    const excluded = (params.excludeQuestions ?? []).filter(Boolean).slice(0, 15);
+    const exclusionNote =
+      excluded.length > 0
+        ? `\nIMPORTANT — FRESH RETRY QUESTIONS: The learner already attempted these scenarios. You MUST write ${count} COMPLETELY NEW scenarios testing different angles, edge cases, trade-offs, or debugging situations. NEVER repeat or lightly paraphrase any of:\n${excluded.map((q, i) => `${i + 1}. "${q}"`).join('\n')}\n`
+        : '';
+
+    const expectedIds = Array.from({ length: count }, (_, i) => `"q${i + 1}"`).join(', ');
     return `Create a Mastery Quiz for "${params.topicTitle}" tailored to a ${params.level} learner (${params.style} style).
-Make all 3 multiple-choice questions scenario-based (test real understanding, not rote definitions).
+CRITICAL REQUIREMENT: Generate EXACTLY ${count} distinct, realistic scenario-based multiple-choice questions (NOT 3 unless ${count} is 3). Test real applied understanding, debugging, and trade-offs — never rote definitions.${exclusionNote}
 
 Return ONLY valid JSON with these exact keys:
 {
@@ -115,26 +202,121 @@ Return ONLY valid JSON with these exact keys:
       "options": ["Option A", "Option B", "Option C", "Option D"],
       "correctIndex": 1,
       "explanation": "1-2 clear sentences explaining why the right option works"
-    },
-    {
-      "id": "q2",
-      "scenario": "Realistic 1-2 sentence scenario question",
-      "options": ["Option A", "Option B", "Option C", "Option D"],
-      "correctIndex": 2,
-      "explanation": "1-2 clear sentences"
-    },
-    {
-      "id": "q3",
-      "scenario": "Realistic 1-2 sentence scenario question",
-      "options": ["Option A", "Option B", "Option C", "Option D"],
-      "correctIndex": 0,
-      "explanation": "1-2 clear sentences"
     }
   ],
   "feynmanPrompt": "1-sentence voice challenge asking the learner to explain the core idea in 15 seconds in their own words (English, Hindi, or Hinglish)",
   "expectedConcepts": ["Core idea 1", "Core idea 2", "Core idea 3"]
 }
-Ensure correctIndex is strictly an integer 0, 1, 2, or 3, and vary the correctIndex across questions.`;
+Strict Rules:
+- "questions" array MUST have length === ${count} with ids: ${expectedIds}.
+- Every question MUST have 4 distinct options and a strict integer correctIndex (0, 1, 2, or 3).
+- Vary correctIndex across questions and ensure every explanation is 100% technically accurate.`;
+  },
+
+  /** BrainArcade mini-game cabinet prompts — one per playable format. */
+  miniGame(params: { topicTitle: string; level: SkillLevel; format: GameFormat }): string {
+    const base = `You are designing a playable arcade cabinet about "${params.topicTitle}" for a ${params.level} learner.
+Every fact, claim, and answer must be 100% technically accurate — never invent fake performance numbers or misleading statements.
+Return ONLY valid JSON with these exact keys:`;
+
+    switch (params.format) {
+      case 'sort-rush':
+        return `${base}
+{
+  "title": "2-4 word punchy cabinet title",
+  "instructions": "One sentence telling the player to tap each term into the bucket it belongs to",
+  "buckets": [
+    { "name": "Short bucket name A (e.g. a mechanism or approach)", "hint": "1 crisp sentence about what belongs here" },
+    { "name": "Short bucket name B", "hint": "1 crisp sentence about what belongs here" }
+  ],
+  "items": [
+    { "term": "A short factual statement or property (max 70 chars)", "bucket": "EXACTLY one bucket name from above", "explanation": "1 sentence why this term belongs in that bucket" }
+  ]
+}
+Rules:
+- Provide exactly 2 or 3 buckets and exactly 6 to 8 items.
+- Every item's "bucket" MUST exactly match one of the provided bucket "name" strings.
+- Items must genuinely belong to exactly ONE bucket (no ambiguous dual membership).
+- Give a short "explanation" for every item.`;
+      case 'pipeline-builder':
+        return `${base}
+{
+  "title": "2-4 word punchy cabinet title",
+  "instructions": "One sentence telling the player to rebuild the shuffled process into the correct order",
+  "steps": [
+    { "id": "s1", "text": "One step of the real process (max 80 chars)", "hint": "1 sentence about when/why this step happens" }
+  ],
+  "correctOrder": ["s1", "s2", "s3", "s4"]
+}
+Rules:
+- Provide exactly 4 to 6 steps. The "steps" array MUST be in SHUFFLED (non-correct) order.
+- "correctOrder" MUST list every step id exactly once, in the true real-world order.
+- Each step's id must be unique ("s1", "s2", ...).`;
+      case 'myth-buster':
+        return `${base}
+{
+  "title": "2-4 word punchy cabinet title",
+  "instructions": "One sentence telling the player to rapid-fire judge each statement as FACT or CAP",
+  "statements": [
+    { "claim": "A punchy statement about the topic that is clearly true or clearly false (max 110 chars)", "isTrue": true, "explanation": "1-2 crisp sentences with the real fact" }
+  ]
+}
+Rules:
+- Provide exactly 5 or 6 statements.
+- Mix true and false statements roughly half-and-half and vary their order.
+- Every false statement must be a real misconception people actually believe — never a strawman.
+- "isTrue" must be a strict boolean.`;
+      case 'cloze-blitz':
+        return `${base}
+{
+  "title": "2-4 word punchy cabinet title",
+  "instructions": "One sentence telling the player to fill each blank from the word bank before time runs out",
+  "segments": ["Text before blank 1.", "Text between blank 1 and blank 2.", "Text after the final blank."],
+  "blanks": [
+    { "answer": "The exact missing keyword", "options": ["answer keyword", "plausible distractor 1", "plausible distractor 2"], "explanation": "1 sentence why this keyword fits here" }
+  ]
+}
+Rules:
+- "segments" must contain exactly (blanks.length + 1) strings so blanks sit between them.
+- Provide exactly 3 or 4 blanks, each with the correct answer first plus exactly 2 tricky-but-wrong distractors.
+- Distractors must be from the same domain so guessing is non-trivial.`;
+      case 'memory-pairs':
+        return `${base}
+{
+  "title": "2-4 word punchy cabinet title",
+  "instructions": "One sentence telling the player to match each term card with its definition card",
+  "pairs": [
+    { "term": "A key term of the topic (max 40 chars)", "definition": "Its crisp definition (max 90 chars)" }
+  ]
+}
+Rules:
+- Provide exactly 4 or 5 term-definition pairs.
+- Definitions must be unambiguous enough that only ONE term matches them.`;
+    }
+  },
+
+  /** Study Zine comic page prompt (minted when a topic is mastered). */
+  zinePage(params: { topicTitle: string; fieldOfStudy: string; level: SkillLevel }): string {
+    return `Create a fun 4-panel comic-strip recap page for a learner who just MASTERED "${params.topicTitle}" (a ${params.level} learner in "${params.fieldOfStudy}").
+Use an everyday-metaphor story (characters, a small drama, a punchline). Humor is welcome — technical accuracy is SACRED: every claim in the dialogue must be correct.
+
+Return ONLY valid JSON with these exact keys:
+{
+  "zineTitle": "3-5 word comic strip title",
+  "stripSummary": "One-line logline of the strip (max 90 chars)",
+  "panels": [
+    {
+      "panelTitle": "2-3 word panel name",
+      "visualDirection": "One sentence describing the illustrated scene (everyday metaphor, vivid and drawable)",
+      "speechBubble": "The character's dialogue for this panel (max 110 chars, punchy, technically accurate)",
+      "takeawayLine": "Max 60 chars sticker-style takeaway of this panel"
+    },
+    { "panelTitle": "...", "visualDirection": "...", "speechBubble": "...", "takeawayLine": "..." },
+    { "panelTitle": "...", "visualDirection": "...", "speechBubble": "...", "takeawayLine": "..." },
+    { "panelTitle": "...", "visualDirection": "...", "speechBubble": "...", "takeawayLine": "..." }
+  ]
+}
+Provide EXACTLY 4 panels forming a mini story: setup → problem → mechanism → payoff.`;
   },
 
   tutorSystem(params: { topicTitle: string; level: SkillLevel; language: SupportedLang }): string {

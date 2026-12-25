@@ -1,11 +1,15 @@
 import type {
   IDailySpark,
+  ILearningPath,
   ITopicBrief,
   ITopicDeepDive,
+  ITopicGame,
   ITopicQuiz,
   ITutorMessage,
   ITutorReply,
   IVoiceGradeResult,
+  IZinePage,
+  GameFormat,
   LearningStyle,
   SkillLevel,
   SupportedLang,
@@ -22,6 +26,19 @@ export interface ICurriculumProvider {
     goal: string;
     excludeTitles: string[];
   }): Promise<IDailySpark>;
+
+  generateLearningPath(params: {
+    fieldsOfStudy: string[];
+    level: SkillLevel;
+    goals: string[];
+  }): Promise<ILearningPath>;
+
+  generateLearningPaths(params: {
+    fieldsOfStudy: string[];
+    level: SkillLevel;
+    goals: string[];
+    excludeTitles?: string[];
+  }): Promise<ILearningPath[]>;
 
   generateTopicBrief(params: {
     topicTitle: string;
@@ -41,7 +58,22 @@ export interface ICurriculumProvider {
     topicTitle: string;
     level: SkillLevel;
     style: LearningStyle;
+    questionCount?: number;
+    excludeQuestions?: string[];
   }): Promise<ITopicQuiz>;
+
+  generateTopicGame(params: {
+    topicTitle: string;
+    level: SkillLevel;
+    style: LearningStyle;
+    format: GameFormat;
+  }): Promise<ITopicGame>;
+
+  generateZinePage(params: {
+    topicTitle: string;
+    fieldOfStudy: string;
+    level: SkillLevel;
+  }): Promise<IZinePage>;
 
   chatWithTutor(params: {
     topicTitle: string;

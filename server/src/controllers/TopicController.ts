@@ -23,4 +23,14 @@ export class TopicController {
     const quiz = await this.topicService.getOrGenerateQuiz(req.body);
     res.status(200).json({ quiz });
   };
+
+  game = async (req: Request, res: Response): Promise<void> => {
+    const game = await this.topicService.getOrGenerateGame(req.body);
+    res.status(200).json({ game });
+  };
+
+  zine = async (req: Request, res: Response): Promise<void> => {
+    const zine = await this.topicService.getOrGenerateZine(req.body);
+    res.status(200).json({ zine });
+  };
 }

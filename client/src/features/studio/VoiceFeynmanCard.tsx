@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ArcadeBadge } from '../../components/ui/ArcadeBadge';
 import { ArcadeButton } from '../../components/ui/ArcadeButton';
 import { ArcadeCard } from '../../components/ui/ArcadeCard';
+import { GAMIFICATION_RULES } from '../../config/constants';
 import { getUi } from '../../config/i18n';
 import { useVoiceRecorder } from '../../hooks/useVoiceRecorder';
 import { sarvamApi } from '../../services/api/sarvamApi';
@@ -120,7 +121,12 @@ export function VoiceFeynmanCard({
               {ui.conceptualScore}: {result.score} / 10
             </div>
             <ArcadeBadge tone="mint">
-              +{Math.round(result.score * 5)} XP
+              +
+              {Math.min(
+                GAMIFICATION_RULES.XP_VOICE_MAX,
+                Math.round(result.score * GAMIFICATION_RULES.XP_VOICE_MULTIPLIER)
+              )}{' '}
+              XP
             </ArcadeBadge>
           </div>
 

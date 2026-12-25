@@ -1,4 +1,12 @@
-import { BookOpen, CheckSquare, Flame, HelpCircle, Lightbulb, Loader2, Sparkles } from 'lucide-react';
+import {
+  BookOpen,
+  CheckSquare,
+  Flame,
+  HelpCircle,
+  Lightbulb,
+  Loader2,
+  Sparkles,
+} from 'lucide-react';
 import { ArcadeBadge } from '../../components/ui/ArcadeBadge';
 import { ArcadeButton } from '../../components/ui/ArcadeButton';
 import { ArcadeCard } from '../../components/ui/ArcadeCard';
@@ -17,14 +25,16 @@ interface VisualBriefViewProps {
   translating: boolean;
   onChangeStyle: (next: LearningStyle) => void;
   onOpenDeepDive: () => void;
+  onOpenArcade?: () => void;
   onOpenQuiz: () => void;
   onOpenTutor: (prefill?: string) => void;
   onSelectRelated: (topicTitle: string) => void;
 }
 
 /**
- * 60-Second Visual Brief: Analogy + Interactive Diagram + Real-World Hook + Bulbul Audio Spark
- * + User Decision Point (Study in Full vs Take Mastery Quiz).
+ * Calm, editorial 60-Second Visual Brief:
+ * Clean white/cream hierarchy with purposeful accent badges so the Analogy
+ * and Live Mental-Model Simulator breathe without rainbow-card fatigue.
  */
 export function VisualBriefView({
   topicTitle,
@@ -35,6 +45,7 @@ export function VisualBriefView({
   translating,
   onChangeStyle,
   onOpenDeepDive,
+  onOpenArcade,
   onOpenQuiz,
   onOpenTutor,
   onSelectRelated,
@@ -44,8 +55,8 @@ export function VisualBriefView({
   return (
     <div className="space-y-5 pb-24 sm:pb-4">
       {/* Header + Learning Style Toggle */}
-      <ArcadeCard tone="white">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <ArcadeCard tone="white" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <ArcadeBadge tone="yellow">{ui.visualBriefBadge}</ArcadeBadge>
             {translating && (
@@ -56,7 +67,6 @@ export function VisualBriefView({
             )}
           </div>
 
-          {/* Learning Style Switcher */}
           <div className="flex items-center gap-1 rounded-xl border-2 border-[#111] bg-[#FFFDF5] p-1">
             {LEARNING_STYLES.map((item) => (
               <button
@@ -75,31 +85,31 @@ export function VisualBriefView({
           </div>
         </div>
 
-        <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold leading-tight">
-          {topicTitle}
-        </h1>
-        <p className="mt-2 text-base sm:text-lg text-[#333]">{brief.subtitle}</p>
+        <div>
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold leading-tight">
+            {topicTitle}
+          </h1>
+          <p className="mt-1.5 text-sm sm:text-base text-[#444]">{brief.subtitle}</p>
+        </div>
+
+        {/* Integrated Audio Spark Player */}
+        <AudioSparkPlayer
+          script={brief.audioScript}
+          languageCode={languageCode}
+          translating={translating}
+        />
       </ArcadeCard>
 
-      {/* Bulbul v4 Audio Spark Player */}
-      <AudioSparkPlayer
-        script={brief.audioScript}
-        languageCode={languageCode}
-        translating={translating}
-      />
-
-      {/* Core Visual Analogy */}
+      {/* Core Visual Analogy (warm cream highlight) */}
       <ArcadeCard tone="yellow">
         <div className="flex items-center justify-between gap-2 mb-2">
           <ArcadeBadge tone="ink">
-            <Lightbulb className="h-3.5 w-3.5" />
+            <Lightbulb className="h-3.5 w-3.5 text-[#FFE866]" />
             {ui.coreAnalogy}
           </ArcadeBadge>
           <button
             type="button"
-            onClick={() =>
-              onOpenTutor(`${brief.analogyTitle} — ${topicTitle}?`)
-            }
+            onClick={() => onOpenTutor(`${brief.analogyTitle} — ${topicTitle}?`)}
             className="inline-flex items-center gap-1 rounded-lg border-2 border-[#111] bg-white px-2.5 py-1 font-mono text-[11px] font-bold cursor-pointer hover:bg-[#DDD6FE]"
           >
             <HelpCircle className="h-3.5 w-3.5" />
@@ -110,43 +120,44 @@ export function VisualBriefView({
         <p className="mt-2 text-sm sm:text-base leading-relaxed text-[#222]">{brief.analogy}</p>
       </ArcadeCard>
 
-      {/* Interactive Concept Diagram */}
-      <DiagramRenderer diagram={brief.diagram} language={languageCode} />
+      {/* Live Mental-Model Simulator (Upgraded Concept Diagram) */}
+      <DiagramRenderer
+        topicTitle={topicTitle}
+        diagram={brief.diagram}
+        language={languageCode}
+        onAskTutor={onOpenTutor}
+      />
 
-      {/* Real-World Hook */}
-      <ArcadeCard tone="mint">
+      {/* Real-World Hook (clean white card with mint accent badge) */}
+      <ArcadeCard tone="white">
         <div className="flex items-center gap-2 mb-2">
-          <ArcadeBadge tone="white">
+          <ArcadeBadge tone="mint">
             <Flame className="h-3.5 w-3.5 text-[#FF6B4A]" />
             {ui.realWorldTitle}
           </ArcadeBadge>
         </div>
-        <p className="text-sm sm:text-base font-medium leading-relaxed text-[#111]">
-          {brief.realWorldHook}
-        </p>
-      </ArcadeCard>
+        <p className="text-sm sm:text-base leading-relaxed text-[#222]">{brief.realWorldHook}</p>
 
-      {/* Related Topics */}
-      {brief.relatedTopics?.length > 0 && (
-        <ArcadeCard compact tone="white">
-          <div className="flex items-center gap-1.5 font-mono text-xs font-bold uppercase text-[#555] mb-2">
-            <Sparkles className="h-3.5 w-3.5 text-[#FF6B4A]" />
-            {ui.connectedTopics}
-          </div>
-          <div className="flex flex-wrap gap-2">
+        {/* Compact Related Topics Footer inside same card to reduce vertical bloat */}
+        {brief.relatedTopics?.length > 0 && (
+          <div className="mt-4 pt-3.5 border-t-2 border-dashed border-[#111]/20 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 font-mono text-[10px] font-extrabold uppercase text-[#555]">
+              <Sparkles className="h-3 w-3 text-[#FF6B4A]" />
+              {ui.connectedTopics}:
+            </span>
             {brief.relatedTopics.map((rel, idx) => (
               <button
                 key={`${canonicalRelatedTopics[idx] || rel}-${idx}`}
                 type="button"
                 onClick={() => onSelectRelated(canonicalRelatedTopics[idx] || rel)}
-                className="rounded-xl border-2 border-[#111] bg-[#FFFDF5] px-3 py-1.5 text-xs sm:text-sm font-bold cursor-pointer hover:bg-[#FFE866] shadow-[2px_2px_0_#111]"
+                className="rounded-lg border border-[#111] bg-[#FFFDF5] px-2.5 py-1 text-xs font-bold cursor-pointer hover:bg-[#FFE866] transition"
               >
                 {rel} →
               </button>
             ))}
           </div>
-        </ArcadeCard>
-      )}
+        )}
+      </ArcadeCard>
 
       {/* Decision Point: Desktop inline card + Mobile Sticky Action Bar */}
       <div className="fixed bottom-0 left-0 right-0 z-30 border-t-[2.5px] border-[#111] bg-[#FFFDF5]/95 p-3 backdrop-blur-sm sm:static sm:border-0 sm:bg-transparent sm:p-0">
@@ -168,6 +179,17 @@ export function VisualBriefView({
               <span>{ui.masteryQuiz}</span>
             </ArcadeButton>
           </div>
+          {onOpenArcade && (
+            <div className="mt-2 text-center">
+              <button
+                type="button"
+                onClick={onOpenArcade}
+                className="font-mono text-xs font-extrabold text-[#6D28D9] underline decoration-2 underline-offset-4 cursor-pointer hover:text-[#FF6B4A]"
+              >
+                🕹️ {ui.playQuickGame}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

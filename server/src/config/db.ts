@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { summarizeSafeError } from '../utils/logRedactor.js';
 import { env } from './env.js';
 
 export type DatabaseMode = 'mongodb' | 'memory';
@@ -25,7 +26,10 @@ export async function connectDatabase(): Promise<DatabaseMode> {
     console.log(`[DB] Connected to MongoDB successfully (db: ${dbName}).`);
     return activeDbMode;
   } catch (err) {
-    console.error('[DB] MongoDB connection failed — falling back to in-memory store:', (err as Error).message);
+    console.error(
+      '[DB] Database connection failed — falling back to in-memory store:',
+      summarizeSafeError(err)
+    );
     activeDbMode = 'memory';
     return activeDbMode;
   }

@@ -64,6 +64,14 @@ export function StampBook({
                     </span>
                   )}
                   <span className="text-[#047857]">+{item.xpEarned} XP</span>
+                  {item.zineCollected && (
+                    <span
+                      title="Study Zine Collected"
+                      className="inline-flex items-center rounded border border-[#111] bg-[#FFE866] px-1 text-[10px]"
+                    >
+                      🖼
+                    </span>
+                  )}
                 </div>
               </div>
               <span className="shrink-0 -rotate-3 rounded-lg border-2 border-[#047857] bg-[#A7F3D0] px-2 py-1 font-mono text-[10px] font-extrabold text-[#047857]">

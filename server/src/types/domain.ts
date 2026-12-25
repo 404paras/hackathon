@@ -19,6 +19,50 @@ export type LearningStyle = 'eli12' | 'practical' | 'interview';
 
 export type ProgressStatus = 'brief_viewed' | 'deep_dive_viewed' | 'mastered';
 
+/** Single sequenced module in a learner's structured Learning Path. */
+export interface ILearningPathModule {
+  order: number;
+  slug: string;
+  title: string;
+  summary: string;
+  estimatedMinutes: number;
+}
+
+/** Persisted structured curriculum track generated for a learner's Fields, Level & Goals. */
+export interface ILearningPath {
+  id: string;
+  title: string;
+  description: string;
+  completionCriteria: string;
+  estimatedMinutes: number;
+  recommended?: boolean;
+  focusTag?: string;
+  modules: ILearningPathModule[];
+  generatedAt: string;
+}
+
+/** Module enriched with server-computed sequential unlock status. */
+export interface ILearningPathModuleState extends ILearningPathModule {
+  status: 'mastered' | 'active' | 'locked';
+  xpEarned?: number;
+}
+
+/** Full sequential Learning Path payload sent to the Home Hub. */
+export interface IDashboardLearningPath {
+  id: string;
+  title: string;
+  description: string;
+  completionCriteria: string;
+  estimatedMinutes: number;
+  recommended: boolean;
+  focusTag: string;
+  completedCount: number;
+  totalCount: number;
+  isCompleted: boolean;
+  activeModule: ILearningPathModuleState | null;
+  modules: ILearningPathModuleState[];
+}
+
 /** Learner profile persisted in MongoDB or in-memory store. */
 export interface IUser {
   id: string;
@@ -26,12 +70,17 @@ export interface IUser {
   email: string;
   isDemo: boolean;
   fieldOfStudy: string;
+  fieldsOfStudy?: string[];
   level: SkillLevel;
   goal: string;
+  goals?: string[];
   preferredLang: SupportedLang;
   streakCount: number;
   lastActiveDate: string | null;
   totalXp: number;
+  learningPath?: ILearningPath | null;
+  learningPaths?: ILearningPath[];
+  activeLearningPathId?: string | null;
   dailySparkTitle?: string;
   dailySparkTeaser?: string;
   dailySparkDate?: string;
@@ -44,6 +93,10 @@ export interface IDiagramNode {
   label: string;
   detail: string;
   role: 'start' | 'process' | 'highlight' | 'outcome';
+  /** Concrete snapshot of the running example at this stage. */
+  sampleState?: string;
+  /** What breaks in practice if this stage is removed or misconfigured. */
+  whatIfBroken?: string;
 }
 
 /** Directed connection between two Concept Diagram nodes. */
@@ -57,6 +110,8 @@ export interface IDiagramEdge {
 export interface IConceptDiagram {
   layout: 'flow' | 'cycle' | 'compare';
   caption: string;
+  /** Concrete real-world input traced step-by-step through the nodes. */
+  exampleInput?: string;
   nodes: IDiagramNode[];
   edges: IDiagramEdge[];
 }
@@ -105,6 +160,66 @@ export interface ITopicQuiz {
   expectedConcepts: string[];
 }
 
+/** Playable mini-game ("arcade cabinet") format generated per topic by sarvam-105b. */
+export type GameFormat = 'sort-rush' | 'pipeline-builder' | 'myth-buster' | 'cloze-blitz' | 'memory-pairs';
+
+/** Sort Rush: tap terms into the correct concept buckets against the clock. */
+export interface ISortRushPayload {
+  instructions: string;
+  buckets: { name: string; hint: string }[];
+  items: { term: string; bucket: string; explanation: string }[];
+}
+
+/** Pipeline Builder: rebuild a shuffled process into the correct step order. */
+export interface IPipelineBuilderPayload {
+  instructions: string;
+  steps: { id: string; text: string; hint: string }[];
+  correctOrder: string[];
+}
+
+/** Myth Buster: rapid-fire fact-or-cap swipeable statements. */
+export interface IMythBusterPayload {
+  instructions: string;
+  statements: { claim: string; isTrue: boolean; explanation: string }[];
+}
+
+/** Cloze Blitz: fill paragraph blanks from a word bank before the timer ends. */
+export interface IClozeBlitzPayload {
+  instructions: string;
+  segments: string[];
+  blanks: { answer: string; options: string[]; explanation: string }[];
+}
+
+/** Memory Pairs: flip-card matching of term ↔ definition. */
+export interface IMemoryPairsPayload {
+  instructions: string;
+  pairs: { term: string; definition: string }[];
+}
+
+/** Discriminated union of all playable BrainArcade cabinets (format is the discriminant). */
+export type ITopicGame =
+  | { format: 'sort-rush'; title: string; timeLimitSec: number; payload: ISortRushPayload }
+  | { format: 'pipeline-builder'; title: string; timeLimitSec: number; payload: IPipelineBuilderPayload }
+  | { format: 'myth-buster'; title: string; timeLimitSec: number; payload: IMythBusterPayload }
+  | { format: 'cloze-blitz'; title: string; timeLimitSec: number; payload: IClozeBlitzPayload }
+  | { format: 'memory-pairs'; title: string; timeLimitSec: number; payload: IMemoryPairsPayload };
+
+/** Single comic panel inside a Study Zine page. */
+export interface IZinePanel {
+  panelNumber: number;
+  panelTitle: string;
+  visualDirection: string;
+  speechBubble: string;
+  takeawayLine: string;
+}
+
+/** AI-generated 4-panel comic recap page minted when a topic is mastered. */
+export interface IZinePage {
+  zineTitle: string;
+  stripSummary: string;
+  panels: IZinePanel[];
+}
+
 /** Cached AI-generated Topic document keyed by (slug, level, style). */
 export interface ITopic {
   id: string;
@@ -116,6 +231,10 @@ export interface ITopic {
   brief?: ITopicBrief;
   deepDive?: ITopicDeepDive;
   quiz?: ITopicQuiz;
+  /** Mini-game cabinets cached per format (lazily generated on first play). */
+  games?: Partial<Record<GameFormat, ITopicGame>>;
+  /** Comic-strip Study Zine page generated on mastery. */
+  zine?: IZinePage;
   createdAt: string;
 }
 
@@ -133,6 +252,10 @@ export interface IUserProgress {
   voiceFeedback: string | null;
   xpEarned: number;
   masteredAt: string | null;
+  /** Arcade cabinet formats cleared (XP claimed once per format). */
+  gamesPlayed?: GameFormat[];
+  /** Whether the learner collected this topic's comic page into their Study Zine. */
+  zineCollected?: boolean;
   updatedAt: string;
 }
 
@@ -143,6 +266,8 @@ export interface IDailySpark {
   teaser: string;
   estimatedSeconds: number;
   tags: string[];
+  completedToday?: boolean;
+  streakEligible?: boolean;
 }
 
 /** Interactive Skill Map node & edge contracts. */
@@ -161,6 +286,9 @@ export interface ISkillMapEdge {
 export interface IDashboardData {
   user: IUser;
   dailySpark: IDailySpark;
+  learningPath: IDashboardLearningPath;
+  learningPaths: IDashboardLearningPath[];
+  activeLearningPathId: string;
   progress: IUserProgress[];
   skillMap: {
     nodes: ISkillMapNode[];

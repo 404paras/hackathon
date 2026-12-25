@@ -1,7 +1,19 @@
 import { z } from 'zod';
+import { stripControlChars } from '../utils/sanitize.js';
 import { skillLevelEnum, supportedLangEnum } from './authValidators.js';
 
+const cleanText = (min: number, max: number, msg?: string) =>
+  z.string().transform(stripControlChars).pipe(z.string().min(min, msg).max(max));
+
 export const learningStyleEnum = z.enum(['eli12', 'practical', 'interview']);
+
+export const gameFormatEnum = z.enum([
+  'sort-rush',
+  'pipeline-builder',
+  'myth-buster',
+  'cloze-blitz',
+  'memory-pairs',
+]);
 
 export const tutorModelEnum = z.enum([
   'sarvam-105b',
@@ -12,32 +24,55 @@ export const tutorModelEnum = z.enum([
   'qwen38-27b',
 ]);
 
+const safeId = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .regex(/^[a-zA-Z0-9_-]+$/, 'Invalid identifier');
+
 export const dailySparkSchema = z.object({
-  userId: z.string().trim().min(1),
+  userId: safeId,
   shuffle: z.boolean().optional().default(false),
-  excludeTitles: z.array(z.string()).optional().default([]),
+  excludeTitles: z.array(cleanText(1, 140)).max(25).optional().default([]),
 });
 
 export const topicRequestSchema = z.object({
-  userId: z.string().trim().min(1),
-  topicTitle: z.string().trim().min(2, 'Please enter a topic title').max(140),
+  userId: safeId,
+  topicTitle: cleanText(2, 140, 'Please enter a topic title'),
   style: learningStyleEnum.optional().default('practical'),
   forceRegenerate: z.boolean().optional().default(false),
 });
 
+export const quizRequestSchema = z.object({
+  userId: safeId,
+  topicTitle: cleanText(2, 140, 'Please enter a topic title'),
+  style: learningStyleEnum.optional().default('practical'),
+  questionCount: z.number().int().min(3).max(10).optional().default(3),
+  excludeQuestions: z.array(cleanText(1, 800)).max(25).optional().default([]),
+  forceFresh: z.boolean().optional().default(false),
+});
+
+export const gameRequestSchema = z.object({
+  userId: safeId,
+  topicTitle: cleanText(2, 140, 'Please enter a topic title'),
+  style: learningStyleEnum.optional().default('practical'),
+  format: gameFormatEnum,
+});
+
 export const tutorChatSchema = z.object({
-  topicTitle: z.string().trim().min(1).max(140),
+  topicTitle: cleanText(1, 140),
   level: skillLevelEnum.default('intermediate'),
   language: supportedLangEnum.default('en-IN'),
   history: z
     .array(
       z.object({
         role: z.enum(['user', 'assistant']),
-        content: z.string().max(1500),
+        content: z.string().transform(stripControlChars).pipe(z.string().max(1500)),
       })
     )
     .max(12)
     .default([]),
-  question: z.string().trim().min(1, 'Ask a question first').max(600),
+  question: cleanText(1, 600, 'Ask a question first'),
   modelId: tutorModelEnum.optional().default('sarvam-105b'),
 });

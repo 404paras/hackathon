@@ -1,15 +1,18 @@
 import type {
   DailySpark,
+  GameFormat,
   LearningStyle,
   SkillLevel,
   SupportedLang,
   Topic,
   TopicDeepDive,
+  TopicGame,
   TopicQuiz,
   TutorMessage,
   TutorModelId,
   TutorReply,
   UserProgress,
+  ZinePage,
 } from '../../types';
 import { apiRequest } from './httpClient';
 
@@ -40,8 +43,29 @@ export const topicApi = {
     });
   },
 
-  getQuiz(body: { userId: string; topicTitle: string; style: LearningStyle }) {
+  getQuiz(body: {
+    userId: string;
+    topicTitle: string;
+    style: LearningStyle;
+    questionCount?: number;
+    excludeQuestions?: string[];
+    forceFresh?: boolean;
+  }) {
     return apiRequest<{ quiz: TopicQuiz }>('/api/topics/quiz', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+
+  getGame(body: { userId: string; topicTitle: string; style: LearningStyle; format: GameFormat }) {
+    return apiRequest<{ game: TopicGame }>('/api/topics/game', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+
+  getZine(body: { userId: string; topicTitle: string; style: LearningStyle }) {
+    return apiRequest<{ zine: ZinePage }>('/api/topics/zine', {
       method: 'POST',
       body: JSON.stringify(body),
     });

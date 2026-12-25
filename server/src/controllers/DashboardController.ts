@@ -8,4 +8,9 @@ export class DashboardController {
     const data = await this.dashboardService.getDashboard(String(req.params.userId));
     res.status(200).json(data);
   };
+
+  regeneratePaths = async (req: Request, res: Response): Promise<void> => {
+    const data = await this.dashboardService.regenerateLearningPaths(String(req.params.userId));
+    res.status(200).json(data);
+  };
 }

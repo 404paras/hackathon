@@ -1,6 +1,8 @@
 import type { Request, Response } from 'express';
 import type { SpeechService } from '../services/SpeechService.js';
 import { AppError } from '../utils/AppError.js';
+import { stripControlChars } from '../utils/sanitize.js';
+import { sttGradeFormSchema } from '../validators/sarvamValidators.js';
 
 export class SarvamController {
   constructor(private readonly speechService: SpeechService) {}
@@ -34,29 +36,41 @@ export class SarvamController {
     if (!req.file) {
       throw new AppError('Audio recording is required.', 400, 'AUDIO_MISSING');
     }
-    const topicTitle = String(req.body.topicTitle || '').trim();
-    const feynmanPrompt = String(req.body.feynmanPrompt || '').trim();
-    if (!topicTitle) {
-      throw new AppError('topicTitle is required.', 400, 'VALIDATION_ERROR');
-    }
 
-    let expectedConcepts: string[] = [];
-    if (typeof req.body.expectedConcepts === 'string') {
+    let rawConcepts: string[] = [];
+    if (typeof req.body.expectedConcepts === 'string' && req.body.expectedConcepts.trim()) {
       try {
         const parsed = JSON.parse(req.body.expectedConcepts);
-        if (Array.isArray(parsed)) expectedConcepts = parsed.map(String);
+        if (Array.isArray(parsed)) {
+          rawConcepts = parsed.slice(0, 12).map((item) => stripControlChars(String(item)).slice(0, 120));
+        }
       } catch {
-        expectedConcepts = [req.body.expectedConcepts];
+        rawConcepts = [stripControlChars(req.body.expectedConcepts).slice(0, 120)];
       }
+    }
+
+    const parsedForm = sttGradeFormSchema.safeParse({
+      topicTitle: req.body.topicTitle,
+      feynmanPrompt: req.body.feynmanPrompt ?? '',
+      expectedConcepts: rawConcepts.filter(Boolean),
+    });
+
+    if (!parsedForm.success) {
+      throw new AppError(
+        'Invalid voice grading parameters.',
+        400,
+        'VALIDATION_ERROR',
+        parsedForm.error.flatten().fieldErrors
+      );
     }
 
     const result = await this.speechService.transcribeAndGradeFeynman({
       audioBuffer: req.file.buffer,
       filename: req.file.originalname || 'feynman.webm',
       mimeType: req.file.mimetype || 'audio/webm',
-      topicTitle,
-      feynmanPrompt,
-      expectedConcepts,
+      topicTitle: parsedForm.data.topicTitle,
+      feynmanPrompt: parsedForm.data.feynmanPrompt,
+      expectedConcepts: parsedForm.data.expectedConcepts,
     });
     res.status(200).json(result);
   };

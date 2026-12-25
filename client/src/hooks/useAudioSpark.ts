@@ -2,21 +2,42 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { sarvamApi } from '../services/api/sarvamApi';
 import type { SupportedLang } from '../types';
 
+export const AUDIO_PLAYBACK_RATES = [1, 1.25, 1.5, 1.75, 2] as const;
+export type AudioPlaybackRate = (typeof AUDIO_PLAYBACK_RATES)[number];
+
+export interface UseAudioSparkOptions {
+  /** Called cleanly whenever an audio clip finishes playing naturally. */
+  onEnded?: () => void;
+  /** Changing this non-null key triggers automatic synthesis/playback for the current script. */
+  autoPlayKey?: string | null;
+}
+
 /**
- * Reusable hook managing Sarvam Bulbul v4 Flash MP3 Audio Spark synthesis & playback.
+ * Reusable hook managing Sarvam Bulbul v4 Flash MP3 Audio synthesis & playback
+ * with live 1x / 1.25x / 1.5x / 1.75x / 2x playback speed control.
  */
-export function useAudioSpark(scriptText: string, languageCode: SupportedLang) {
+export function useAudioSpark(
+  scriptText: string,
+  languageCode: SupportedLang,
+  options?: UseAudioSparkOptions
+) {
   const [loading, setLoading] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const [rate, setRate] = useState<1 | 1.25>(1);
+  const [rate, setRate] = useState<AudioPlaybackRate>(1);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const cacheRef = useRef<Map<string, string>>(new Map());
+  const onEndedRef = useRef(options?.onEnded);
+  const rateRef = useRef<AudioPlaybackRate>(rate);
 
-  const cacheKey = `${languageCode}::${scriptText.slice(0, 80)}`;
+  onEndedRef.current = options?.onEnded;
+  rateRef.current = rate;
+
+  const trimmed = scriptText.trim();
+  const cacheKey = `${languageCode}::${trimmed.length}::${trimmed.slice(0, 48)}::${trimmed.slice(-48)}`;
 
   // Reset playback whenever the script or selected language changes
   useEffect(() => {
@@ -42,19 +63,14 @@ export function useAudioSpark(scriptText: string, languageCode: SupportedLang) {
     };
   }, []);
 
-  const togglePlay = useCallback(async () => {
-    if (!scriptText.trim()) return;
+  const startPlayback = useCallback(async () => {
+    if (!trimmed) return;
     setError(null);
 
     if (audioRef.current) {
-      if (playing) {
-        audioRef.current.pause();
-        setPlaying(false);
-      } else {
-        audioRef.current.playbackRate = rate;
-        await audioRef.current.play();
-        setPlaying(true);
-      }
+      audioRef.current.playbackRate = rateRef.current;
+      await audioRef.current.play();
+      setPlaying(true);
       return;
     }
 
@@ -63,7 +79,10 @@ export function useAudioSpark(scriptText: string, languageCode: SupportedLang) {
       let objectUrl = cacheRef.current.get(cacheKey);
 
       if (!objectUrl) {
-        const { audioBase64, mimeType } = await sarvamApi.synthesizeAudio(scriptText, languageCode);
+        const { audioBase64, mimeType } = await sarvamApi.synthesizeAudio(
+          trimmed.slice(0, 2150),
+          languageCode
+        );
         const binary = atob(audioBase64);
         const bytes = new Uint8Array(binary.length);
         for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
@@ -73,12 +92,13 @@ export function useAudioSpark(scriptText: string, languageCode: SupportedLang) {
       }
 
       const audio = new Audio(objectUrl);
-      audio.playbackRate = rate;
+      audio.playbackRate = rateRef.current;
       audio.onloadedmetadata = () => setDuration(audio.duration || 0);
       audio.ontimeupdate = () => setCurrentTime(audio.currentTime || 0);
       audio.onended = () => {
         setPlaying(false);
         setCurrentTime(0);
+        onEndedRef.current?.();
       };
       audio.onerror = () => {
         setError('Could not play audio clip. Tap retry.');
@@ -93,11 +113,40 @@ export function useAudioSpark(scriptText: string, languageCode: SupportedLang) {
     } finally {
       setLoading(false);
     }
-  }, [cacheKey, languageCode, playing, rate, scriptText]);
+  }, [cacheKey, languageCode, trimmed]);
+
+  // Optional auto-play trigger (used by Deep Dive Auto-Next Step mode)
+  const lastAutoKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    const key = options?.autoPlayKey ?? null;
+    if (!key || key === lastAutoKeyRef.current) return;
+    lastAutoKeyRef.current = key;
+    void startPlayback();
+  }, [options?.autoPlayKey, startPlayback]);
+
+  const togglePlay = useCallback(async () => {
+    if (!trimmed) return;
+    if (audioRef.current && playing) {
+      audioRef.current.pause();
+      setPlaying(false);
+      return;
+    }
+    await startPlayback();
+  }, [playing, startPlayback, trimmed]);
+
+  const setPlaybackRate = useCallback((next: AudioPlaybackRate) => {
+    setRate(next);
+    rateRef.current = next;
+    if (audioRef.current) {
+      audioRef.current.playbackRate = next;
+    }
+  }, []);
 
   const toggleRate = useCallback(() => {
     setRate((prev) => {
-      const next = prev === 1 ? 1.25 : 1;
+      const idx = AUDIO_PLAYBACK_RATES.indexOf(prev);
+      const next = AUDIO_PLAYBACK_RATES[(idx + 1) % AUDIO_PLAYBACK_RATES.length];
+      rateRef.current = next;
       if (audioRef.current) audioRef.current.playbackRate = next;
       return next;
     });
@@ -112,5 +161,6 @@ export function useAudioSpark(scriptText: string, languageCode: SupportedLang) {
     error,
     togglePlay,
     toggleRate,
+    setPlaybackRate,
   };
 }

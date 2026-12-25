@@ -5,4 +5,11 @@ export const dashboardApi = {
   getDashboard(userId: string) {
     return apiRequest<DashboardData>(`/api/dashboard/${encodeURIComponent(userId)}`);
   },
+
+  regeneratePaths(userId: string) {
+    return apiRequest<DashboardData>(
+      `/api/dashboard/${encodeURIComponent(userId)}/regenerate-paths`,
+      { method: 'POST' }
+    );
+  },
 };

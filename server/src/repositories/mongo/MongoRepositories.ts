@@ -2,12 +2,16 @@ import { TopicModel } from '../../models/TopicModel.js';
 import { UserModel } from '../../models/UserModel.js';
 import { UserProgressModel } from '../../models/UserProgressModel.js';
 import type {
+  GameFormat,
+  ILearningPath,
   ITopic,
   ITopicBrief,
   ITopicDeepDive,
+  ITopicGame,
   ITopicQuiz,
   IUser,
   IUserProgress,
+  IZinePage,
   LearningStyle,
   SkillLevel,
 } from '../../types/domain.js';
@@ -20,12 +24,25 @@ function mapUser(doc: Record<string, unknown>): IUser {
     email: String(doc.email),
     isDemo: Boolean(doc.isDemo),
     fieldOfStudy: String(doc.fieldOfStudy),
+    fieldsOfStudy:
+      Array.isArray(doc.fieldsOfStudy) && doc.fieldsOfStudy.length > 0
+        ? (doc.fieldsOfStudy as string[])
+        : [String(doc.fieldOfStudy)],
     level: doc.level as SkillLevel,
     goal: String(doc.goal),
+    goals:
+      Array.isArray(doc.goals) && doc.goals.length > 0
+        ? (doc.goals as string[])
+        : [String(doc.goal)],
     preferredLang: doc.preferredLang as IUser['preferredLang'],
     streakCount: Number(doc.streakCount ?? 0),
     lastActiveDate: (doc.lastActiveDate as string | null) ?? null,
     totalXp: Number(doc.totalXp ?? 0),
+    learningPath: (doc.learningPath as ILearningPath | null | undefined) ?? null,
+    learningPaths: Array.isArray(doc.learningPaths)
+      ? (doc.learningPaths as ILearningPath[])
+      : [],
+    activeLearningPathId: (doc.activeLearningPathId as string | null | undefined) ?? null,
     dailySparkTitle: doc.dailySparkTitle as string | undefined,
     dailySparkTeaser: doc.dailySparkTeaser as string | undefined,
     dailySparkDate: doc.dailySparkDate as string | undefined,
@@ -44,6 +61,8 @@ function mapTopic(doc: Record<string, unknown>): ITopic {
     brief: doc.brief as ITopicBrief | undefined,
     deepDive: doc.deepDive as ITopicDeepDive | undefined,
     quiz: doc.quiz as ITopicQuiz | undefined,
+    games: (doc.games as Partial<Record<GameFormat, ITopicGame>> | undefined) ?? undefined,
+    zine: doc.zine as IZinePage | undefined,
     createdAt: doc.createdAt ? new Date(String(doc.createdAt)).toISOString() : new Date().toISOString(),
   };
 }
@@ -62,6 +81,8 @@ function mapProgress(doc: Record<string, unknown>): IUserProgress {
     voiceFeedback: (doc.voiceFeedback as string | null) ?? null,
     xpEarned: Number(doc.xpEarned ?? 0),
     masteredAt: (doc.masteredAt as string | null) ?? null,
+    gamesPlayed: Array.isArray(doc.gamesPlayed) ? (doc.gamesPlayed as IUserProgress['gamesPlayed']) : [],
+    zineCollected: Boolean(doc.zineCollected ?? false),
     updatedAt: doc.updatedAt ? new Date(String(doc.updatedAt)).toISOString() : new Date().toISOString(),
   };
 }
@@ -154,6 +175,35 @@ export class MongoTopicRepository implements ITopicRepository {
     const doc = await TopicModel.findOneAndUpdate(
       { slug, level, style },
       { $set: { quiz }, $setOnInsert: { title: slug, field: 'General' } },
+      { new: true, upsert: true }
+    ).lean<Record<string, unknown>>();
+    return doc ? mapTopic(doc) : null;
+  }
+
+  async saveGame(
+    slug: string,
+    level: SkillLevel,
+    style: LearningStyle,
+    format: GameFormat,
+    game: ITopicGame
+  ): Promise<ITopic | null> {
+    const doc = await TopicModel.findOneAndUpdate(
+      { slug, level, style },
+      { $set: { [`games.${format}`]: game }, $setOnInsert: { title: slug, field: 'General' } },
+      { new: true, upsert: true }
+    ).lean<Record<string, unknown>>();
+    return doc ? mapTopic(doc) : null;
+  }
+
+  async saveZine(
+    slug: string,
+    level: SkillLevel,
+    style: LearningStyle,
+    zine: IZinePage
+  ): Promise<ITopic | null> {
+    const doc = await TopicModel.findOneAndUpdate(
+      { slug, level, style },
+      { $set: { zine }, $setOnInsert: { title: slug, field: 'General' } },
       { new: true, upsert: true }
     ).lean<Record<string, unknown>>();
     return doc ? mapTopic(doc) : null;

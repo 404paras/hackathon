@@ -59,6 +59,8 @@ export function useBriefTranslation(
 
     const nodeLabels = brief.diagram.nodes.map((n) => n.label);
     const nodeDetails = brief.diagram.nodes.map((n) => n.detail);
+    const nodeSamples = brief.diagram.nodes.map((n) => n.sampleState || '');
+    const nodeBroken = brief.diagram.nodes.map((n) => n.whatIfBroken || '');
     const edgeLabels = brief.diagram.edges.map((e) => e.label || '');
     const related = brief.relatedTopics || [];
 
@@ -69,8 +71,11 @@ export function useBriefTranslation(
       brief.analogy,
       brief.realWorldHook,
       brief.diagram.caption,
+      brief.diagram.exampleInput || '',
       ...nodeLabels,
       ...nodeDetails,
+      ...nodeSamples,
+      ...nodeBroken,
       ...edgeLabels,
       ...related,
     ];
@@ -93,10 +98,15 @@ export function useBriefTranslation(
         const nextAnalogy = t[cursor++] || brief.analogy;
         const nextHook = t[cursor++] || brief.realWorldHook;
         const nextCaption = t[cursor++] || brief.diagram.caption;
+        const nextExampleInput = t[cursor++] || brief.diagram.exampleInput;
 
         const nextNodeLabels = t.slice(cursor, cursor + nLen);
         cursor += nLen;
         const nextNodeDetails = t.slice(cursor, cursor + nLen);
+        cursor += nLen;
+        const nextNodeSamples = t.slice(cursor, cursor + nLen);
+        cursor += nLen;
+        const nextNodeBroken = t.slice(cursor, cursor + nLen);
         cursor += nLen;
         const nextEdgeLabels = t.slice(cursor, cursor + eLen);
         cursor += eLen;
@@ -115,10 +125,19 @@ export function useBriefTranslation(
           diagram: {
             ...brief.diagram,
             caption: nextCaption,
+            ...(brief.diagram.exampleInput
+              ? { exampleInput: nextExampleInput || brief.diagram.exampleInput }
+              : {}),
             nodes: brief.diagram.nodes.map((node, i) => ({
               ...node,
               label: nextNodeLabels[i] || node.label,
               detail: nextNodeDetails[i] || node.detail,
+              ...(node.sampleState
+                ? { sampleState: nextNodeSamples[i] || node.sampleState }
+                : {}),
+              ...(node.whatIfBroken
+                ? { whatIfBroken: nextNodeBroken[i] || node.whatIfBroken }
+                : {}),
             })),
             edges: brief.diagram.edges.map((edge, i) => ({
               ...edge,
@@ -343,7 +362,7 @@ export function useDashboardTranslation(
       return;
     }
 
-    const cacheKey = `${targetLang}::dash::${dashboard.dailySpark.slug}::${dashboard.skillMap.nodes.length}::${dashboard.progress.length}`;
+    const cacheKey = `${targetLang}::dash::${dashboard.dailySpark.slug}::${dashboard.activeLearningPathId}::${dashboard.learningPath.completedCount}::${dashboard.progress.length}`;
     const cached = cacheRef.current.get(cacheKey);
     if (cached) {
       setTranslatedDashboard(cached.dashboard);
@@ -355,10 +374,21 @@ export function useDashboardTranslation(
     let cancelled = false;
     setTranslating(true);
 
+    const otherPaths = (dashboard.learningPaths ?? []).filter(
+      (p) => p.id !== dashboard.learningPath.id
+    );
+
     const payload: string[] = [
       dashboard.dailySpark.title,
       dashboard.dailySpark.teaser,
       ...dashboard.dailySpark.tags,
+      dashboard.learningPath.title,
+      dashboard.learningPath.description,
+      dashboard.learningPath.completionCriteria,
+      ...dashboard.learningPath.modules.map((m) => m.title),
+      ...dashboard.learningPath.modules.map((m) => m.summary),
+      ...otherPaths.map((p) => p.title),
+      ...otherPaths.map((p) => p.description),
       ...dashboard.skillMap.nodes.map((n) => n.title),
       ...dashboard.progress.map((p) => p.topicTitle),
       ...quickTopics,
@@ -374,6 +404,48 @@ export function useDashboardTranslation(
         const sparkTags = dashboard.dailySpark.tags.map(
           (tag) => translatedTexts[cursor++] || tag
         );
+        const pathTitle = translatedTexts[cursor++] || dashboard.learningPath.title;
+        const pathDesc = translatedTexts[cursor++] || dashboard.learningPath.description;
+        const pathCriteria =
+          translatedTexts[cursor++] || dashboard.learningPath.completionCriteria;
+        const modTitles = dashboard.learningPath.modules.map(
+          (m) => translatedTexts[cursor++] || m.title
+        );
+        const modSummaries = dashboard.learningPath.modules.map(
+          (m) => translatedTexts[cursor++] || m.summary
+        );
+        const translatedModules = dashboard.learningPath.modules.map((m, idx) => ({
+          ...m,
+          title: modTitles[idx],
+          summary: modSummaries[idx],
+        }));
+        const translatedActive = dashboard.learningPath.activeModule
+          ? translatedModules.find((m) => m.slug === dashboard.learningPath.activeModule?.slug) ??
+            null
+          : null;
+
+        const translatedActivePath = {
+          ...dashboard.learningPath,
+          title: pathTitle,
+          description: pathDesc,
+          completionCriteria: pathCriteria,
+          modules: translatedModules,
+          activeModule: translatedActive,
+        };
+
+        const otherTitles = otherPaths.map((p) => translatedTexts[cursor++] || p.title);
+        const otherDescs = otherPaths.map((p) => translatedTexts[cursor++] || p.description);
+        const translatedOtherMap = new Map(
+          otherPaths.map((p, i) => [p.id, { ...p, title: otherTitles[i], description: otherDescs[i] }])
+        );
+
+        const translatedLearningPaths = (dashboard.learningPaths ?? [dashboard.learningPath]).map(
+          (p) =>
+            p.id === translatedActivePath.id
+              ? translatedActivePath
+              : translatedOtherMap.get(p.id) ?? p
+        );
+
         const nodes = dashboard.skillMap.nodes.map((node) => ({
           ...node,
           title: translatedTexts[cursor++] || node.title,
@@ -392,6 +464,8 @@ export function useDashboardTranslation(
             teaser: sparkTeaser,
             tags: sparkTags,
           },
+          learningPath: translatedActivePath,
+          learningPaths: translatedLearningPaths,
           skillMap: {
             ...dashboard.skillMap,
             nodes,

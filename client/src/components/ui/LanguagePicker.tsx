@@ -16,6 +16,7 @@ interface LanguagePickerProps {
   compact?: boolean;
   fullWidth?: boolean;
   align?: 'left' | 'right';
+  direction?: 'down' | 'up';
 }
 
 /**
@@ -27,6 +28,7 @@ export function LanguagePicker({
   compact = false,
   fullWidth = false,
   align = 'right',
+  direction = 'down',
 }: LanguagePickerProps) {
   return (
     <ArcadeDropdown
@@ -39,6 +41,7 @@ export function LanguagePicker({
       compact={compact}
       fullWidth={fullWidth}
       align={align}
+      direction={direction}
       menuWidthClass="w-64"
     />
   );

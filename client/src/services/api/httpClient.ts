@@ -1,5 +1,11 @@
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 
+const AI_FALLBACK_CODES = new Set([
+  'AI_SERVICE_UNAVAILABLE',
+  'AI_RATE_LIMITED',
+  'AI_UPSTREAM_ERROR',
+]);
+
 export class ApiError extends Error {
   public readonly status: number;
   public readonly code?: string;
@@ -23,6 +29,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
 
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
+    credentials: 'include',
     headers: {
       ...headers,
       ...(init.headers as Record<string, string> | undefined),
@@ -31,6 +38,19 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
 
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
+    if (
+      typeof window !== 'undefined' &&
+      (AI_FALLBACK_CODES.has(payload?.code) || response.status === 503)
+    ) {
+      window.dispatchEvent(
+        new CustomEvent('brainarcade:ai-unavailable', {
+          detail: {
+            code: payload?.code || 'AI_SERVICE_UNAVAILABLE',
+            message: payload?.error || 'AI service is temporarily unavailable.',
+          },
+        })
+      );
+    }
     throw new ApiError(
       payload?.error || `Request failed (${response.status})`,
       response.status,

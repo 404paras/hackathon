@@ -1,10 +1,13 @@
 import type {
+  GameFormat,
   ITopic,
   ITopicBrief,
   ITopicDeepDive,
+  ITopicGame,
   ITopicQuiz,
   IUser,
   IUserProgress,
+  IZinePage,
   LearningStyle,
   SkillLevel,
 } from '../types/domain.js';
@@ -38,6 +41,14 @@ export interface ITopicRepository {
   }): Promise<ITopic>;
   saveDeepDive(slug: string, level: SkillLevel, style: LearningStyle, deepDive: ITopicDeepDive): Promise<ITopic | null>;
   saveQuiz(slug: string, level: SkillLevel, style: LearningStyle, quiz: ITopicQuiz): Promise<ITopic | null>;
+  saveGame(
+    slug: string,
+    level: SkillLevel,
+    style: LearningStyle,
+    format: GameFormat,
+    game: ITopicGame
+  ): Promise<ITopic | null>;
+  saveZine(slug: string, level: SkillLevel, style: LearningStyle, zine: IZinePage): Promise<ITopic | null>;
 }
 
 /**

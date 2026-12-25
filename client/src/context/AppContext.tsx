@@ -1,9 +1,23 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react';
+import type { McqCountOption } from '../config/constants';
 import { authApi } from '../services/api/authApi';
 import { dashboardApi } from '../services/api/dashboardApi';
 import type { DashboardData, SupportedLang, User } from '../types';
 
-const STORAGE_USER_ID = 'brainarcade_user_id';
+export type SettingsTab = 'track' | 'experience' | 'aiKey';
+
+export interface ByokStatus {
+  configured: boolean;
+  hint: string | null;
+  keyHashPrefix: string | null;
+}
 
 interface ToastMessage {
   id: number;
@@ -11,13 +25,35 @@ interface ToastMessage {
   tone: 'info' | 'success' | 'error';
 }
 
+const DEFAULT_MCQ_STORAGE_KEY = 'brainarcade_default_mcq_count';
+
+function readInitialMcqCount(): McqCountOption {
+  try {
+    const raw = Number(window.localStorage.getItem(DEFAULT_MCQ_STORAGE_KEY));
+    if (raw === 3 || raw === 5 || raw === 7 || raw === 10) return raw;
+  } catch {
+    // Ignore storage access errors
+  }
+  return 3;
+}
+
 interface AppContextValue {
   user: User | null;
   dashboard: DashboardData | null;
   hydrating: boolean;
+  regeneratingPaths: boolean;
+  byokStatus: ByokStatus;
+  aiUnavailableMessage: string | null;
+  defaultMcqCount: McqCountOption;
+  setDefaultMcqCount: (count: McqCountOption) => void;
+  setByokStatus: (status: ByokStatus) => void;
+  refreshByokStatus: () => Promise<void>;
+  dismissAiUnavailable: () => void;
   setSessionUser: (user: User) => void;
   refreshDashboard: (userId?: string) => Promise<void>;
+  regenerateLearningPaths: () => Promise<void>;
   changeLanguage: (lang: SupportedLang) => Promise<void>;
+  switchLearningPath: (pathId: string) => Promise<void>;
   logout: () => void;
   showToast: (text: string, tone?: 'info' | 'success' | 'error') => void;
 }
@@ -28,7 +64,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [hydrating, setHydrating] = useState(true);
+  const [regeneratingPaths, setRegeneratingPaths] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [byokStatus, setByokStatus] = useState<ByokStatus>({
+    configured: false,
+    hint: null,
+    keyHashPrefix: null,
+  });
+  const [aiUnavailableMessage, setAiUnavailableMessage] = useState<string | null>(null);
+  const [defaultMcqCount, setDefaultMcqCountState] = useState<McqCountOption>(readInitialMcqCount);
+
+  const setDefaultMcqCount = useCallback((count: McqCountOption) => {
+    setDefaultMcqCountState(count);
+    try {
+      window.localStorage.setItem(DEFAULT_MCQ_STORAGE_KEY, String(count));
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
+
+  const dismissAiUnavailable = useCallback(() => {
+    setAiUnavailableMessage(null);
+  }, []);
 
   const showToast = useCallback((text: string, tone: 'info' | 'success' | 'error' = 'info') => {
     const id = Date.now();
@@ -38,9 +95,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }, 3600);
   }, []);
 
+  const refreshByokStatus = useCallback(async () => {
+    try {
+      const status = await authApi.getSarvamKeyStatus();
+      setByokStatus(status);
+    } catch {
+      // Ignore when unauthenticated
+    }
+  }, []);
+
   const refreshDashboard = useCallback(
     async (explicitUserId?: string) => {
-      const targetId = explicitUserId || user?.id || localStorage.getItem(STORAGE_USER_ID);
+      const targetId = explicitUserId || user?.id;
       if (!targetId) return;
       const data = await dashboardApi.getDashboard(targetId);
       setDashboard(data);
@@ -49,15 +115,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [user?.id]
   );
 
+  const regenerateLearningPaths = useCallback(async () => {
+    if (!user) return;
+    try {
+      setRegeneratingPaths(true);
+      const data = await dashboardApi.regeneratePaths(user.id);
+      setDashboard(data);
+      setUser(data.user);
+      showToast('Generated 3 fresh Learning Paths for your current preferences!', 'success');
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Could not generate new learning paths',
+        'error'
+      );
+    } finally {
+      setRegeneratingPaths(false);
+    }
+  }, [user, showToast]);
+
   const setSessionUser = useCallback((nextUser: User) => {
-    localStorage.setItem(STORAGE_USER_ID, nextUser.id);
     setUser(nextUser);
+    void authApi
+      .getSarvamKeyStatus()
+      .then(setByokStatus)
+      .catch(() => {});
   }, []);
 
   const changeLanguage = useCallback(
     async (lang: SupportedLang) => {
       if (!user) return;
-      // Optimistic update so UI feels instant
       setUser((prev) => (prev ? { ...prev, preferredLang: lang } : prev));
       try {
         const { user: updated } = await authApi.updateProfile(user.id, { preferredLang: lang });
@@ -69,28 +155,79 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [user, showToast]
   );
 
-  const logout = useCallback(() => {
-    localStorage.removeItem(STORAGE_USER_ID);
-    setUser(null);
-    setDashboard(null);
-  }, []);
-
-  useEffect(() => {
-    const savedId = localStorage.getItem(STORAGE_USER_ID);
-    if (!savedId) {
-      setHydrating(false);
-      return;
-    }
-    dashboardApi
-      .getDashboard(savedId)
-      .then((data) => {
+  const switchLearningPath = useCallback(
+    async (pathId: string) => {
+      if (!user) return;
+      try {
+        const { user: updated } = await authApi.switchLearningPath(pathId);
+        setUser(updated);
+        const data = await dashboardApi.getDashboard(updated.id);
         setDashboard(data);
         setUser(data.user);
+        showToast(`Activated "${data.learningPath.title}"! Ready to learn.`, 'success');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Could not activate learning path', 'error');
+      }
+    },
+    [user, showToast]
+  );
+
+  const logout = useCallback(() => {
+    void authApi.logout().catch(() => {});
+    setUser(null);
+    setDashboard(null);
+    setByokStatus({ configured: false, hint: null, keyHashPrefix: null });
+    setAiUnavailableMessage(null);
+    if (window.location.pathname !== '/') {
+      window.history.replaceState({}, '', '/');
+    }
+  }, []);
+
+  // Listen for upstream AI outage / rate-limit events from any API call
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const detail = (event as CustomEvent<{ message?: string }>).detail;
+      setAiUnavailableMessage(
+        detail?.message ||
+          'Sarvam AI is temporarily unavailable on the default server key. You can add your own Sarvam API key in Settings!'
+      );
+    };
+    window.addEventListener('brainarcade:ai-unavailable', handler);
+    return () => window.removeEventListener('brainarcade:ai-unavailable', handler);
+  }, []);
+
+  // Hydrate securely from the server-verified HttpOnly session cookie
+  useEffect(() => {
+    let cancelled = false;
+    authApi
+      .me()
+      .then(async ({ user: sessionUser }) => {
+        if (cancelled) return;
+        setUser(sessionUser);
+        const [data, keyStatus] = await Promise.all([
+          dashboardApi.getDashboard(sessionUser.id),
+          authApi.getSarvamKeyStatus().catch(() => ({
+            configured: false,
+            hint: null,
+            keyHashPrefix: null,
+          })),
+        ]);
+        if (!cancelled) {
+          setDashboard(data);
+          setUser(data.user);
+          setByokStatus(keyStatus);
+        }
       })
       .catch(() => {
-        localStorage.removeItem(STORAGE_USER_ID);
+        // No active session cookie — stay on Onboarding cleanly
       })
-      .finally(() => setHydrating(false));
+      .finally(() => {
+        if (!cancelled) setHydrating(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return (
@@ -99,9 +236,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
         user,
         dashboard,
         hydrating,
+        regeneratingPaths,
+        byokStatus,
+        aiUnavailableMessage,
+        defaultMcqCount,
+        setDefaultMcqCount,
+        setByokStatus,
+        refreshByokStatus,
+        dismissAiUnavailable,
         setSessionUser,
         refreshDashboard,
+        regenerateLearningPaths,
         changeLanguage,
+        switchLearningPath,
         logout,
         showToast,
       }}

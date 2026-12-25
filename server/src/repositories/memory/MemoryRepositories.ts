@@ -1,11 +1,14 @@
 import crypto from 'node:crypto';
 import type {
+  GameFormat,
   ITopic,
   ITopicBrief,
   ITopicDeepDive,
+  ITopicGame,
   ITopicQuiz,
   IUser,
   IUserProgress,
+  IZinePage,
   LearningStyle,
   SkillLevel,
 } from '../../types/domain.js';
@@ -162,6 +165,55 @@ export class MemoryTopicRepository implements ITopicRepository {
     this.topics.set(k, topic);
     return topic;
   }
+
+  async saveGame(
+    slug: string,
+    level: SkillLevel,
+    style: LearningStyle,
+    format: GameFormat,
+    game: ITopicGame
+  ): Promise<ITopic | null> {
+    const k = this.key(slug, level, style);
+    const existing = this.topics.get(k);
+    const topic: ITopic = existing
+      ? { ...existing, games: { ...existing.games, [format]: game } }
+      : {
+          id: crypto.randomUUID(),
+          slug,
+          title: slug,
+          field: 'General',
+          level,
+          style,
+          games: { [format]: game },
+          createdAt: new Date().toISOString(),
+        };
+    this.topics.set(k, topic);
+    return topic;
+  }
+
+  async saveZine(
+    slug: string,
+    level: SkillLevel,
+    style: LearningStyle,
+    zine: IZinePage
+  ): Promise<ITopic | null> {
+    const k = this.key(slug, level, style);
+    const existing = this.topics.get(k);
+    const topic: ITopic = existing
+      ? { ...existing, zine }
+      : {
+          id: crypto.randomUUID(),
+          slug,
+          title: slug,
+          field: 'General',
+          level,
+          style,
+          zine,
+          createdAt: new Date().toISOString(),
+        };
+    this.topics.set(k, topic);
+    return topic;
+  }
 }
 
 export class MemoryProgressRepository implements IProgressRepository {
@@ -188,7 +240,10 @@ export class MemoryProgressRepository implements IProgressRepository {
   ): Promise<IUserProgress> {
     const k = this.key(userId, topicSlug);
     const existing = this.records.get(k);
+    // Merge with existing so fields omitted from `data` persist —
+    // identical semantics to Mongo's `$set` partial updates (LSP).
     const record: IUserProgress = {
+      ...(existing ?? {}),
       id: existing?.id ?? crypto.randomUUID(),
       userId,
       topicSlug,

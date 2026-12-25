@@ -1,4 +1,82 @@
-import type { LearningStyle, SkillLevel, SupportedLang, TutorModelId } from '../types';
+import type { GameFormat, LearningStyle, SkillLevel, SupportedLang, TutorModelId } from '../types';
+
+/**
+ * Gamification rules mirrored from `server/src/config/constants.ts`
+ * (`GAMIFICATION_CONFIG`) so UI copy and pass thresholds can never drift
+ * from what the server actually awards.
+ */
+export const GAMIFICATION_RULES = {
+  MIN_MCQ_TO_PASS: 2,
+  MIN_VOICE_SCORE_TO_PASS: 7,
+  XP_PER_CORRECT_MCQ: 20,
+  XP_MASTERY_BONUS: 30,
+  XP_VOICE_MULTIPLIER: 4,
+  XP_VOICE_MAX: 40,
+  XP_GAME_WIN: 15,
+} as const;
+
+export const MCQ_COUNT_OPTIONS = [3, 5, 7, 10] as const;
+export type McqCountOption = (typeof MCQ_COUNT_OPTIONS)[number];
+
+/**
+ * Mirrors server `getMinMcqToPass` so pass thresholds match across dynamic quiz sizes.
+ */
+export function getMinMcqToPass(totalQuestions: number): number {
+  const safeTotal = Math.max(1, Math.min(10, Math.round(totalQuestions)));
+  if (safeTotal <= 3) return Math.min(safeTotal, GAMIFICATION_RULES.MIN_MCQ_TO_PASS);
+  return Math.max(2, Math.ceil(safeTotal * 0.65));
+}
+
+export interface GameFormatMeta {
+  id: GameFormat;
+  label: string;
+  emoji: string;
+  tagline: string;
+  /** ArcadeCard tone used for the cabinet card on the Arcade floor. */
+  tone: 'white' | 'yellow' | 'mint' | 'lavender' | 'coral';
+}
+
+/**
+ * The BrainArcade cabinet registry (Open/Closed Principle).
+ * Each entry is a different playable arcade machine generated per topic.
+ */
+export const GAME_FORMATS: GameFormatMeta[] = [
+  {
+    id: 'sort-rush',
+    label: 'Sort Rush',
+    emoji: '🗂',
+    tagline: 'Tap terms into the right buckets before the clock hits zero',
+    tone: 'yellow',
+  },
+  {
+    id: 'pipeline-builder',
+    label: 'Pipeline Builder',
+    emoji: '🔗',
+    tagline: 'Rebuild the shuffled process into its true order',
+    tone: 'mint',
+  },
+  {
+    id: 'myth-buster',
+    label: 'Myth Buster',
+    emoji: '⚡',
+    tagline: 'Rapid-fire FACT or CAP — watch the combo grow',
+    tone: 'coral',
+  },
+  {
+    id: 'cloze-blitz',
+    label: 'Cloze Blitz',
+    emoji: '✏️',
+    tagline: 'Fill the blanks from the word bank in time',
+    tone: 'lavender',
+  },
+  {
+    id: 'memory-pairs',
+    label: 'Memory Pairs',
+    emoji: '🃏',
+    tagline: 'Flip, remember, and match term ↔ definition',
+    tone: 'white',
+  },
+];
 
 export interface TutorModelOption {
   id: TutorModelId;

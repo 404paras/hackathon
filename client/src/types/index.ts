@@ -17,18 +17,63 @@ export type SupportedLang =
 export type LearningStyle = 'eli12' | 'practical' | 'interview';
 export type ProgressStatus = 'brief_viewed' | 'deep_dive_viewed' | 'mastered';
 
+export interface LearningPathModule {
+  order: number;
+  slug: string;
+  title: string;
+  summary: string;
+  estimatedMinutes: number;
+}
+
+export interface LearningPath {
+  id: string;
+  title: string;
+  description: string;
+  completionCriteria: string;
+  estimatedMinutes: number;
+  recommended?: boolean;
+  focusTag?: string;
+  modules: LearningPathModule[];
+  generatedAt: string;
+}
+
+export interface LearningPathModuleState extends LearningPathModule {
+  status: 'mastered' | 'active' | 'locked';
+  xpEarned?: number;
+}
+
+export interface DashboardLearningPath {
+  id: string;
+  title: string;
+  description: string;
+  completionCriteria: string;
+  estimatedMinutes: number;
+  recommended: boolean;
+  focusTag: string;
+  completedCount: number;
+  totalCount: number;
+  isCompleted: boolean;
+  activeModule: LearningPathModuleState | null;
+  modules: LearningPathModuleState[];
+}
+
 export interface User {
   id: string;
   name: string;
   email: string;
   isDemo: boolean;
   fieldOfStudy: string;
+  fieldsOfStudy?: string[];
   level: SkillLevel;
   goal: string;
+  goals?: string[];
   preferredLang: SupportedLang;
   streakCount: number;
   lastActiveDate: string | null;
   totalXp: number;
+  learningPath?: LearningPath | null;
+  learningPaths?: LearningPath[];
+  activeLearningPathId?: string | null;
   dailySparkTitle?: string;
   dailySparkTeaser?: string;
   dailySparkDate?: string;
@@ -40,6 +85,8 @@ export interface DiagramNode {
   label: string;
   detail: string;
   role: 'start' | 'process' | 'highlight' | 'outcome';
+  sampleState?: string;
+  whatIfBroken?: string;
 }
 
 export interface DiagramEdge {
@@ -51,6 +98,7 @@ export interface DiagramEdge {
 export interface ConceptDiagram {
   layout: 'flow' | 'cycle' | 'compare';
   caption: string;
+  exampleInput?: string;
   nodes: DiagramNode[];
   edges: DiagramEdge[];
 }
@@ -94,6 +142,66 @@ export interface TopicQuiz {
   expectedConcepts: string[];
 }
 
+/** Playable mini-game ("arcade cabinet") format generated per topic by Sarvam 105B. */
+export type GameFormat = 'sort-rush' | 'pipeline-builder' | 'myth-buster' | 'cloze-blitz' | 'memory-pairs';
+
+/** Sort Rush: tap terms into the correct concept buckets against the clock. */
+export interface SortRushPayload {
+  instructions: string;
+  buckets: { name: string; hint: string }[];
+  items: { term: string; bucket: string; explanation: string }[];
+}
+
+/** Pipeline Builder: rebuild a shuffled process into the correct step order. */
+export interface PipelineBuilderPayload {
+  instructions: string;
+  steps: { id: string; text: string; hint: string }[];
+  correctOrder: string[];
+}
+
+/** Myth Buster: rapid-fire fact-or-cap swipeable statements. */
+export interface MythBusterPayload {
+  instructions: string;
+  statements: { claim: string; isTrue: boolean; explanation: string }[];
+}
+
+/** Cloze Blitz: fill paragraph blanks from a word bank before the timer ends. */
+export interface ClozeBlitzPayload {
+  instructions: string;
+  segments: string[];
+  blanks: { answer: string; options: string[]; explanation: string }[];
+}
+
+/** Memory Pairs: flip-card matching of term ↔ definition. */
+export interface MemoryPairsPayload {
+  instructions: string;
+  pairs: { term: string; definition: string }[];
+}
+
+/** Discriminated union of all playable BrainArcade cabinets (format is the discriminant). */
+export type TopicGame =
+  | { format: 'sort-rush'; title: string; timeLimitSec: number; payload: SortRushPayload }
+  | { format: 'pipeline-builder'; title: string; timeLimitSec: number; payload: PipelineBuilderPayload }
+  | { format: 'myth-buster'; title: string; timeLimitSec: number; payload: MythBusterPayload }
+  | { format: 'cloze-blitz'; title: string; timeLimitSec: number; payload: ClozeBlitzPayload }
+  | { format: 'memory-pairs'; title: string; timeLimitSec: number; payload: MemoryPairsPayload };
+
+/** Single comic panel inside a Study Zine page. */
+export interface ZinePanel {
+  panelNumber: number;
+  panelTitle: string;
+  visualDirection: string;
+  speechBubble: string;
+  takeawayLine: string;
+}
+
+/** AI-generated 4-panel comic recap page minted when a topic is mastered. */
+export interface ZinePage {
+  zineTitle: string;
+  stripSummary: string;
+  panels: ZinePanel[];
+}
+
 export interface Topic {
   id: string;
   slug: string;
@@ -104,6 +212,10 @@ export interface Topic {
   brief?: TopicBrief;
   deepDive?: TopicDeepDive;
   quiz?: TopicQuiz;
+  /** Mini-game cabinets cached per format (server cache indicator). */
+  games?: Partial<Record<GameFormat, TopicGame>>;
+  /** Comic-strip Study Zine page generated on mastery. */
+  zine?: ZinePage;
   createdAt: string;
 }
 
@@ -120,6 +232,10 @@ export interface UserProgress {
   voiceFeedback: string | null;
   xpEarned: number;
   masteredAt: string | null;
+  /** Arcade cabinet formats already cleared (XP claimed once per format). */
+  gamesPlayed?: GameFormat[];
+  /** Whether the learner collected this topic's comic page into their Study Zine. */
+  zineCollected?: boolean;
   updatedAt: string;
 }
 
@@ -129,6 +245,8 @@ export interface DailySpark {
   teaser: string;
   estimatedSeconds: number;
   tags: string[];
+  completedToday?: boolean;
+  streakEligible?: boolean;
 }
 
 export interface SkillMapNode {
@@ -146,6 +264,9 @@ export interface SkillMapEdge {
 export interface DashboardData {
   user: User;
   dailySpark: DailySpark;
+  learningPath: DashboardLearningPath;
+  learningPaths: DashboardLearningPath[];
+  activeLearningPathId: string;
   progress: UserProgress[];
   skillMap: {
     nodes: SkillMapNode[];
@@ -195,6 +316,15 @@ export interface MasteryCompletionResult {
   passed: boolean;
   xpEarned: number;
   streakIncremented: boolean;
+  isDailySpark?: boolean;
+  user: User;
+  progress: UserProgress;
+}
+
+/** Result of completing an arcade cabinet (one-time XP per format). */
+export interface GameCompletionResult {
+  xpEarned: number;
+  alreadyCleared: boolean;
   user: User;
   progress: UserProgress;
 }

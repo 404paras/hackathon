@@ -41,7 +41,12 @@ export function buildContainer(dbMode: DatabaseMode) {
 
   const authService = new AuthService(userRepo, progressRepo, topicRepo);
   const topicService = new TopicService(userRepo, topicRepo, progressRepo, curriculumProvider);
-  const dashboardService = new DashboardService(userRepo, progressRepo, topicService);
+  const dashboardService = new DashboardService(
+    userRepo,
+    progressRepo,
+    topicService,
+    curriculumProvider
+  );
   const tutorService = new TutorService(curriculumProvider);
   const speechService = new SpeechService(speechProvider, translationProvider, curriculumProvider);
   const progressService = new ProgressService(userRepo, progressRepo);

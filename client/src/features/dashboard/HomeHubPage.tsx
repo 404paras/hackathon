@@ -1,4 +1,14 @@
-import { Award, Flame, Mic, RotateCcw, Search, Square, Target, Zap } from 'lucide-react';
+import {
+  ArrowRight,
+  Compass,
+  Eye,
+  Mic,
+  RotateCcw,
+  Search,
+  Sparkles,
+  Square,
+  Star,
+} from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { ArcadeBadge } from '../../components/ui/ArcadeBadge';
 import { ArcadeButton } from '../../components/ui/ArcadeButton';
@@ -12,19 +22,28 @@ import { useVoiceRecorder } from '../../hooks/useVoiceRecorder';
 import { authApi } from '../../services/api/authApi';
 import { sarvamApi } from '../../services/api/sarvamApi';
 import { topicApi } from '../../services/api/topicApi';
+import { CollectionShelf } from './CollectionShelf';
 import { DailySparkCard } from './DailySparkCard';
-import { SkillMap } from './SkillMap';
-import { StampBook } from './StampBook';
+import { CurrentLearningPathCard } from './LearningPathView';
 
 interface HomeHubPageProps {
   onOpenTopic: (topicTitle: string) => void;
+  onOpenExplorePaths: () => void;
+  onOpenPathDetail: (pathId: string) => void;
 }
 
 /**
- * BrainArcade Home Hub: Daily Spark + Custom/Voice Topic Search + Stats + Skill Map + Stamp Book.
- * Responsive across phones (stacked), tablets (2-col), and desktop (12-col split).
+ * Clean, balanced BrainArcade Home Hub (`/`):
+ * 1) Greeting + Quick Search / Voice bar
+ * 2) Today's Daily Spark (strictly drives the Daily Streak)
+ * 3) Current Learning Path (balanced full-width card -> "Continue Learning" opens `/paths/:id`)
+ * 4) Symmetrical Bottom Split: Explore Learning Paths gateway (`/paths`) + Mastery Seals & Zine Shelf
  */
-export function HomeHubPage({ onOpenTopic }: HomeHubPageProps) {
+export function HomeHubPage({
+  onOpenTopic,
+  onOpenExplorePaths,
+  onOpenPathDetail,
+}: HomeHubPageProps) {
   const { user, dashboard, refreshDashboard, setSessionUser, showToast } = useApp();
   const [query, setQuery] = useState('');
   const [shuffling, setShuffling] = useState(false);
@@ -51,22 +70,28 @@ export function HomeHubPage({ onOpenTopic }: HomeHubPageProps) {
 
   const activeLang = user?.preferredLang ?? 'en-IN';
   const ui = getUi(activeLang);
-  const {
-    dashboard: displayDashboard,
-    quickTopics: displayQuickTopics,
-    translating: translatingHub,
-  } = useDashboardTranslation(dashboard, QUICK_TOPIC_SUGGESTIONS, activeLang);
+  const { dashboard: displayDashboard, translating: translatingHub } = useDashboardTranslation(
+    dashboard,
+    QUICK_TOPIC_SUGGESTIONS,
+    activeLang
+  );
 
   if (!user || !dashboard || !displayDashboard) {
     return (
       <main className="mx-auto max-w-6xl px-3 py-8 sm:px-5">
         <LoadingBlock
-          title="Loading Your BrainArcade..."
-          subtitle="Fetching today’s Daily Spark and Skill Constellation."
+          title="Building Your Learning Paths..."
+          subtitle="Sequencing your Recommended & tailored study tracks."
         />
       </main>
     );
   }
+
+  const allPaths = displayDashboard.learningPaths ?? [displayDashboard.learningPath];
+  const activePathId = displayDashboard.activeLearningPathId ?? displayDashboard.learningPath.id;
+  const exploreTracks = allPaths
+    .filter((t) => t.id !== activePathId)
+    .sort((a, b) => Number(b.recommended) - Number(a.recommended));
 
   const handleSearchSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -74,7 +99,7 @@ export function HomeHubPage({ onOpenTopic }: HomeHubPageProps) {
     onOpenTopic(query.trim());
   };
 
-  const handleShuffle = async () => {
+  const handleShuffleSpark = async () => {
     try {
       setShuffling(true);
       await topicApi.generateDailySpark({
@@ -83,9 +108,9 @@ export function HomeHubPage({ onOpenTopic }: HomeHubPageProps) {
         excludeTitles: [dashboard.dailySpark.title],
       });
       await refreshDashboard(user.id);
-      showToast('Fresh Daily Spark unlocked!', 'success');
+      showToast('Fresh Daily Spark ready! Master it today to grow your streak.', 'success');
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not shuffle spark', 'error');
+      showToast(err instanceof Error ? err.message : 'Could not shuffle Daily Spark', 'error');
     } finally {
       setShuffling(false);
     }
@@ -97,7 +122,7 @@ export function HomeHubPage({ onOpenTopic }: HomeHubPageProps) {
       const { user: freshDemo } = await authApi.enterDemo(true);
       setSessionUser(freshDemo);
       await refreshDashboard(freshDemo.id);
-      showToast('Demo account reset to Day 6 · 420 XP!', 'success');
+      showToast('Demo account reset to Day 6 · 4/6 modules mastered!', 'success');
     } catch {
       showToast('Could not reset demo data', 'error');
     } finally {
@@ -106,172 +131,173 @@ export function HomeHubPage({ onOpenTopic }: HomeHubPageProps) {
   };
 
   return (
-    <main className="mx-auto max-w-6xl px-3 py-5 sm:px-5 sm:py-8 space-y-6">
-      {/* Greeting + Compact Stats Strip */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="font-mono text-xs font-bold uppercase tracking-wider text-[#555]">
-            {ui.welcomeBack}, {user.name} · {user.level}
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold">
-              {ui.readyForStamp}
-            </h2>
-            {translatingHub && <ArcadeBadge tone="lavender">{ui.translating}</ArcadeBadge>}
+    <main className="mx-auto max-w-6xl px-3 py-5 sm:px-5 sm:py-7 space-y-6">
+      {/* 1. Greeting + Quick Search / Voice Bar */}
+      <div className="space-y-3.5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="font-mono text-xs font-bold uppercase tracking-wider text-[#555]">
+              {ui.welcomeBack}, {user.name} · {user.level}
+            </p>
+            <div className="flex flex-wrap items-center gap-2 mt-0.5">
+              <h1 className="font-display text-2xl sm:text-3xl font-extrabold">
+                {ui.readyForStamp}
+              </h1>
+              {translatingHub && <ArcadeBadge tone="lavender">{ui.translating}</ArcadeBadge>}
+            </div>
           </div>
+
+          {user.isDemo && (
+            <ArcadeButton
+              variant="white"
+              onClick={handleResetDemo}
+              disabled={resettingDemo}
+              className="self-start sm:self-auto text-xs px-3 py-2"
+            >
+              <RotateCcw className={`h-3.5 w-3.5 ${resettingDemo ? 'animate-spin' : ''}`} />
+              {ui.resetDemo}
+            </ArcadeButton>
+          )}
         </div>
 
-        {user.isDemo && (
-          <ArcadeButton
-            variant="white"
-            onClick={handleResetDemo}
-            disabled={resettingDemo}
-            className="self-start sm:self-auto text-xs px-3 py-2"
-          >
-            <RotateCcw className={`h-3.5 w-3.5 ${resettingDemo ? 'animate-spin' : ''}`} />
-            {ui.resetDemo}
-          </ArcadeButton>
-        )}
+        <form
+          onSubmit={handleSearchSubmit}
+          className="flex flex-col sm:flex-row gap-2 rounded-2xl border-[2.5px] border-[#111] bg-white p-2 shadow-[4px_4px_0_#111]"
+        >
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#555]" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={ui.searchPlaceholder}
+              className="w-full rounded-xl border-2 border-transparent bg-[#FFFDF5] pl-10 pr-3.5 py-2.5 text-sm font-medium outline-none focus:border-[#111]"
+            />
+          </div>
+
+          <div className="flex gap-2">
+            <ArcadeButton
+              type="button"
+              variant={voice.recording ? 'coral' : 'lavender'}
+              onClick={voice.recording ? voice.stopRecording : voice.startRecording}
+              disabled={transcribingVoice}
+              title={ui.voiceSearchHint}
+              className="shrink-0 !py-2.5"
+            >
+              {voice.recording ? (
+                <>
+                  <Square className="h-4 w-4 fill-current" />
+                  {voice.seconds}s
+                </>
+              ) : (
+                <>
+                  <Mic className="h-4 w-4" />
+                  <span>{transcribingVoice ? ui.listening : ui.speak}</span>
+                </>
+              )}
+            </ArcadeButton>
+
+            <ArcadeButton type="submit" variant="ink" className="flex-1 sm:flex-none !py-2.5">
+              {ui.learnIt}
+            </ArcadeButton>
+          </div>
+        </form>
+
+        {voice.error && <p className="text-xs font-bold text-[#B91C1C]">{voice.error}</p>}
       </div>
 
-      {/* Responsive 2x2 → 4-col Stat Mini-Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <ArcadeCard compact tone="coral" className="flex items-center gap-3">
-          <Flame className="h-6 w-6 shrink-0 text-[#FF6B4A] fill-[#FF6B4A]" />
-          <div>
-            <div className="font-display text-xl font-extrabold leading-none">
-              {displayDashboard.stats.streakCount}d
-            </div>
-            <div className="font-mono text-[10px] font-bold uppercase text-[#444]">{ui.streak}</div>
-          </div>
-        </ArcadeCard>
-        <ArcadeCard compact tone="mint" className="flex items-center gap-3">
-          <Zap className="h-6 w-6 shrink-0 text-[#111] fill-[#FFE866]" />
-          <div>
-            <div className="font-display text-xl font-extrabold leading-none">
-              {displayDashboard.stats.totalXp}
-            </div>
-            <div className="font-mono text-[10px] font-bold uppercase text-[#444]">{ui.totalXp}</div>
-          </div>
-        </ArcadeCard>
-        <ArcadeCard compact tone="lavender" className="flex items-center gap-3">
-          <Award className="h-6 w-6 shrink-0 text-[#6D28D9]" />
-          <div>
-            <div className="font-display text-xl font-extrabold leading-none">
-              {displayDashboard.stats.masteredCount}
-            </div>
-            <div className="font-mono text-[10px] font-bold uppercase text-[#444]">{ui.mastered}</div>
-          </div>
-        </ArcadeCard>
-        <ArcadeCard compact tone="white" className="flex items-center gap-3">
-          <Target className="h-6 w-6 shrink-0 text-[#047857]" />
-          <div>
-            <div className="font-display text-xl font-extrabold leading-none">
-              {displayDashboard.stats.quizAccuracy}%
-            </div>
-            <div className="font-mono text-[10px] font-bold uppercase text-[#444]">{ui.accuracy}</div>
-          </div>
-        </ArcadeCard>
-      </div>
+      {/* 2. Today's Daily Spark — Strictly Powers the Daily Learning Streak */}
+      <DailySparkCard
+        spark={displayDashboard.dailySpark}
+        canonicalTitle={dashboard.dailySpark.title}
+        streakCount={user.streakCount}
+        language={activeLang}
+        shuffling={shuffling}
+        onStart={onOpenTopic}
+        onShuffle={handleShuffleSpark}
+      />
 
-      {/* Main Responsive Split Grid */}
+      {/* 3. Current Learning Path — Full-Width Balanced Card -> Opens `/paths/:id` */}
+      <CurrentLearningPathCard
+        path={displayDashboard.learningPath}
+        onContinueLearning={onOpenPathDetail}
+      />
+
+      {/* 4. Balanced Bottom Row: Explore Learning Paths (Left 7 cols) + Collection Shelf (Right 5 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-8 space-y-6">
-          {/* Hero Daily Spark */}
-          <DailySparkCard
-            spark={displayDashboard.dailySpark}
-            canonicalTitle={dashboard.dailySpark.title}
-            language={activeLang}
-            shuffling={shuffling}
-            onStart={onOpenTopic}
-            onShuffle={handleShuffle}
-          />
+        <div className="lg:col-span-7">
+          <ArcadeCard tone="white" className="space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Compass className="h-4 w-4 text-[#FF6B4A]" />
+                  <h2 className="font-display text-xl font-extrabold">Explore Learning Paths</h2>
+                </div>
+                <p className="text-xs text-[#555] mt-0.5">
+                  Browse all tailored tracks or generate brand-new paths on the Explore page.
+                </p>
+              </div>
 
-          {/* Custom Topic + 🎤 Voice Search Bar */}
-          <ArcadeCard tone="white">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <ArcadeBadge tone="coral">{ui.exploreAnything}</ArcadeBadge>
-              <span className="font-mono text-[11px] font-bold text-[#555]">
-                {ui.voiceSearchHint}
-              </span>
+              <ArcadeButton
+                type="button"
+                variant="yellow"
+                onClick={onOpenExplorePaths}
+                className="!py-2 !px-3.5 text-xs shrink-0"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Explore All Paths
+                <ArrowRight className="h-3.5 w-3.5" />
+              </ArcadeButton>
             </div>
 
-            <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row gap-2.5">
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#555]" />
-                <input
-                  type="text"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder={ui.searchPlaceholder}
-                  className="arcade-input w-full pl-10 pr-3.5 py-2.5 text-sm sm:text-base"
-                />
-              </div>
-
-              <div className="flex gap-2">
-                <ArcadeButton
-                  type="button"
-                  variant={voice.recording ? 'coral' : 'lavender'}
-                  onClick={voice.recording ? voice.stopRecording : voice.startRecording}
-                  disabled={transcribingVoice}
-                  title={ui.voiceSearchHint}
-                  className="shrink-0"
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {exploreTracks.map((track) => (
+                <div
+                  key={track.id}
+                  className="flex flex-col justify-between rounded-2xl border-2 border-[#111] bg-[#FFFDF5] p-3.5 shadow-[2px_2px_0_#111] hover:bg-white transition"
                 >
-                  {voice.recording ? (
-                    <>
-                      <Square className="h-4 w-4 fill-current" />
-                      {voice.seconds}s
-                    </>
-                  ) : (
-                    <>
-                      <Mic className="h-4 w-4" />
-                      <span className="sm:hidden lg:inline">
-                        {transcribingVoice ? ui.listening : ui.speak}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-md border border-[#111] px-2 py-0.5 font-mono text-[9px] font-extrabold uppercase ${
+                          track.recommended ? 'bg-[#FFE866]' : 'bg-[#DDD6FE]'
+                        }`}
+                      >
+                        {track.recommended && <Star className="h-2.5 w-2.5 fill-current" />}
+                        {track.recommended ? 'Recommended' : track.focusTag}
                       </span>
-                    </>
-                  )}
-                </ArcadeButton>
+                      <span className="font-mono text-[10px] font-bold text-[#555]">
+                        {track.totalCount} modules
+                      </span>
+                    </div>
 
-                <ArcadeButton type="submit" variant="ink" className="flex-1 sm:flex-none">
-                  {ui.learnIt}
-                </ArcadeButton>
-              </div>
-            </form>
+                    <h3 className="font-display text-base font-extrabold leading-snug">
+                      {track.title}
+                    </h3>
+                    <p className="text-xs text-[#444] line-clamp-2 leading-relaxed">
+                      {track.description}
+                    </p>
+                  </div>
 
-            {voice.error && (
-              <p className="mt-2 text-xs font-bold text-[#B91C1C]">{voice.error}</p>
-            )}
-
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {displayQuickTopics.map((label, idx) => (
-                <button
-                  key={QUICK_TOPIC_SUGGESTIONS[idx]}
-                  type="button"
-                  onClick={() => onOpenTopic(QUICK_TOPIC_SUGGESTIONS[idx])}
-                  className="rounded-lg border-2 border-[#111] bg-[#FFFDF5] px-2.5 py-1 text-xs font-bold cursor-pointer hover:bg-[#FFE866] transition"
-                >
-                  {label}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenPathDetail(track.id)}
+                    className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border-2 border-[#111] bg-white py-2 font-display text-xs font-extrabold text-[#111] shadow-[2px_2px_0_#111] hover:bg-[#FFE866] cursor-pointer transition"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    Check What&apos;s Inside
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               ))}
             </div>
           </ArcadeCard>
-
-          {/* Interactive Skill Map */}
-          <SkillMap
-            nodes={displayDashboard.skillMap.nodes}
-            canonicalTitles={dashboard.skillMap.nodes.map((n) => n.title)}
-            fieldOfStudy={user.fieldOfStudy}
-            language={activeLang}
-            onSelectTopic={onOpenTopic}
-          />
         </div>
 
-        {/* Right Rail: Stamp Book */}
-        <div className="lg:col-span-4 space-y-6">
-          <StampBook
+        <div className="lg:col-span-5">
+          <CollectionShelf
             progress={displayDashboard.progress}
             canonicalProgress={dashboard.progress}
-            language={activeLang}
             onSelectTopic={onOpenTopic}
           />
         </div>

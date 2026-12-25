@@ -102,3 +102,66 @@
 .wave-playing .wave-bar:nth-child(3n) {
   animation-delay: 0.28s;
 }
+
+/* Study Zine Comic Panel Texture */
+.zine-halftone {
+  background-image: radial-gradient(rgba(17, 17, 17, 0.16) 1.1px, transparent 1.1px);
+  background-size: 9px 9px;
+}
+
+.zine-panel {
+  position: relative;
+  border: 2.5px solid #111111;
+  border-radius: 12px;
+  box-shadow: 3px 3px 0 #111111;
+  background-color: #ffffff;
+  overflow: hidden;
+}
+
+.zine-panel:nth-child(odd) {
+  transform: rotate(-0.4deg);
+}
+.zine-panel:nth-child(even) {
+  transform: rotate(0.4deg);
+}
+
+/* Comic speech bubble with ink tail */
+.comic-bubble {
+  position: relative;
+  border: 2px solid #111111;
+  border-radius: 14px;
+  background: #fffdf5;
+  padding: 10px 12px;
+}
+.comic-bubble::after {
+  content: '';
+  position: absolute;
+  bottom: -9px;
+  left: 22px;
+  width: 14px;
+  height: 10px;
+  background: #fffdf5;
+  border-left: 2px solid #111111;
+  border-bottom: 2px solid #111111;
+  transform: skewX(-32deg);
+  clip-path: polygon(0 0, 100% 0, 40% 100%);
+}
+
+/* Flip card used by the Memory Pairs cabinet */
+.flip-card {
+  perspective: 600px;
+}
+.flip-card-inner {
+  transition: transform 0.35s ease;
+  transform-style: preserve-3d;
+}
+.flip-card.flipped .flip-card-inner {
+  transform: rotateY(180deg);
+}
+.flip-card-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.flip-card-back {
+  transform: rotateY(180deg);
+}

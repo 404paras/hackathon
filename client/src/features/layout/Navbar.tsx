@@ -1,72 +1,93 @@
-import { Flame, LogOut, SlidersHorizontal, Sparkles, Zap } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Flame,
+  KeyRound,
+  LogOut,
+  Settings,
+  Sparkles,
+  X,
+  Zap,
+} from 'lucide-react';
 import { useState } from 'react';
-import { LanguagePicker } from '../../components/ui/LanguagePicker';
+import { BrandIcon } from '../../components/ui/BrandIcon';
 import { getUi } from '../../config/i18n';
-import { useApp } from '../../context/AppContext';
-import { PreferencesModal } from './PreferencesModal';
+import { useApp, type SettingsTab } from '../../context/AppContext';
+import { ProfileModal } from './ProfileModal';
 
 interface NavbarProps {
+  canGoBack: boolean;
+  isSettingsActive: boolean;
+  onGoBack: () => void;
   onGoHome: () => void;
+  onOpenSettings: (tab?: SettingsTab) => void;
 }
 
 /**
- * Responsive fixed Neo-Brutalist top navigation bar.
- * Compact HUD on mobile phones (360px+), expanded badges on tablets and desktops.
+ * Responsive fixed Neo-Brutalist top navigation bar with contextual Back button,
+ * dedicated Settings link (`/settings`), Profile modal, and an automatic AI-Down BYOK banner.
  */
-export function Navbar({ onGoHome }: NavbarProps) {
-  const { user, changeLanguage, logout } = useApp();
-  const [prefsOpen, setPrefsOpen] = useState(false);
+export function Navbar({
+  canGoBack,
+  isSettingsActive,
+  onGoBack,
+  onGoHome,
+  onOpenSettings,
+}: NavbarProps) {
+  const { user, logout, aiUnavailableMessage, dismissAiUnavailable } = useApp();
+  const [profileOpen, setProfileOpen] = useState(false);
   const ui = getUi(user?.preferredLang);
+
+  const initials =
+    user?.name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((s) => s[0]?.toUpperCase() || '')
+      .join('') || 'B';
 
   return (
     <>
       <header className="fixed top-0 left-0 right-0 z-40 border-b-[2.5px] border-[#111111] bg-[#FFFDF5]/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:px-5 sm:py-3">
-          {/* Brand Logo */}
-          <button
-            onClick={onGoHome}
-            className="flex items-center gap-2.5 cursor-pointer text-left shrink-0"
-            aria-label="BrainArcade Home"
-          >
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl border-[2.5px] border-[#111111] bg-[#FFE866] font-display text-lg font-extrabold shadow-[2px_2px_0_#111]">
-              B
-            </span>
-            <div className="leading-none">
-              <div className="font-display text-lg sm:text-xl font-extrabold tracking-tight">
-                Brain<span className="text-[#FF6B4A]">Arcade</span>
+          {/* Left: Contextual Back Button + Brand Logo */}
+          <div className="flex items-center gap-2 min-w-0">
+            {user && canGoBack && (
+              <button
+                type="button"
+                onClick={onGoBack}
+                title="Go Back"
+                aria-label="Go Back"
+                className="flex h-10 items-center gap-1 rounded-xl border-2 border-[#111111] bg-[#FFE866] px-2.5 font-mono text-xs font-extrabold cursor-pointer shadow-[2px_2px_0_#111] hover:bg-[#FF6B4A] transition shrink-0"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <span className="hidden sm:inline">Back</span>
+              </button>
+            )}
+
+            <button
+              onClick={onGoHome}
+              className="flex items-center gap-2.5 cursor-pointer text-left shrink-0"
+              aria-label="BrainArcade Home"
+            >
+              <BrandIcon size="md" />
+              <div className="leading-none">
+                <div className="font-display text-lg sm:text-xl font-extrabold tracking-tight">
+                  Brain<span className="text-[#FF6B4A]">Arcade</span>
+                </div>
+                <div className="hidden sm:block font-mono text-[10px] font-bold uppercase tracking-wider text-[#555]">
+                  Study Studio
+                </div>
               </div>
-              <div className="hidden sm:block font-mono text-[10px] font-bold uppercase tracking-wider text-[#555]">
-                Sarvam AI Study Studio
-              </div>
-            </div>
-          </button>
+            </button>
+          </div>
 
           {/* Right HUD */}
           {user ? (
             <div className="flex items-center gap-1.5 sm:gap-2">
-              {/* Custom BrainArcade Comfort Language Picker */}
-              <LanguagePicker
-                value={user.preferredLang}
-                onChange={(lang) => void changeLanguage(lang)}
-                compact
-                align="right"
-              />
-
-              {/* Learning Preferences Button */}
-              <button
-                type="button"
-                onClick={() => setPrefsOpen(true)}
-                title="Learning Preferences (Field, Level, Goal)"
-                aria-label="Learning Preferences"
-                className="flex h-10 items-center gap-1.5 rounded-xl border-2 border-[#111111] bg-white px-2.5 font-mono text-xs font-bold cursor-pointer shadow-[2px_2px_0_#111] hover:bg-[#FFE866]"
-              >
-                <SlidersHorizontal className="h-4 w-4 shrink-0" />
-                <span className="hidden md:inline">{ui.prefs}</span>
-              </button>
-
               {/* Streak Chip */}
               <div
-                title="Daily Learning Streak"
+                title="Daily Learning Streak (Complete Today's Daily Spark)"
                 className="flex h-10 items-center gap-1 rounded-xl border-2 border-[#111111] bg-[#FFE1D9] px-2 sm:px-2.5 font-mono text-xs font-bold shadow-[2px_2px_0_#111]"
               >
                 <Flame className="h-4 w-4 text-[#FF6B4A] fill-[#FF6B4A]" />
@@ -84,6 +105,34 @@ export function Navbar({ onGoHome }: NavbarProps) {
                 <span className="hidden md:inline">XP</span>
               </div>
 
+              {/* Profile & Shareable Card Button */}
+              <button
+                type="button"
+                onClick={() => setProfileOpen(true)}
+                title="View Profile, Stamps & Download Shareable Card"
+                aria-label="Learner Profile"
+                className="flex h-10 items-center gap-2 rounded-xl border-2 border-[#111111] bg-[#DDD6FE] px-2 sm:px-2.5 font-mono text-xs font-extrabold cursor-pointer shadow-[2px_2px_0_#111] hover:bg-[#FFE866] transition"
+              >
+                <span className="flex h-6 w-6 items-center justify-center rounded-lg border border-[#111] bg-[#FF6B4A] font-display text-[11px] font-extrabold text-[#111]">
+                  {initials}
+                </span>
+                <span className="hidden md:inline">{ui.profile}</span>
+              </button>
+
+              {/* Settings Page Button (/settings) */}
+              <button
+                type="button"
+                onClick={() => onOpenSettings('track')}
+                title="Settings (Learning Profile, Language, Quiz & Sarvam AI Key)"
+                aria-label="Settings"
+                className={`flex h-10 items-center gap-1.5 rounded-xl border-2 border-[#111111] px-2.5 font-mono text-xs font-bold cursor-pointer shadow-[2px_2px_0_#111] transition ${
+                  isSettingsActive ? 'bg-[#FFE866]' : 'bg-white hover:bg-[#FFE866]'
+                }`}
+              >
+                <Settings className="h-4 w-4 shrink-0" />
+                <span className="hidden md:inline">Settings</span>
+              </button>
+
               {/* Sign Out */}
               <button
                 type="button"
@@ -98,13 +147,47 @@ export function Navbar({ onGoHome }: NavbarProps) {
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#111111] bg-[#FFE866] px-3 py-1 font-mono text-[11px] font-bold uppercase shadow-[2px_2px_0_#111]">
               <Sparkles className="h-3.5 w-3.5" />
-              5 Sarvam AI Models
+              Study made simple
             </span>
           )}
         </div>
+
+        {/* Automatic AI-Down Fallback Banner -> Opens `/settings?tab=aiKey` */}
+        {user && aiUnavailableMessage && (
+          <div className="border-t-2 border-[#111] bg-[#FFE1D9] px-3 py-2 sm:px-5">
+            <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 font-bold text-[#111]">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-[#B91C1C]" />
+                <span>{aiUnavailableMessage}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onOpenSettings('aiKey')}
+                  className="inline-flex items-center gap-1.5 rounded-lg border-2 border-[#111] bg-[#FFE866] px-2.5 py-1 font-mono text-[11px] font-extrabold cursor-pointer shadow-[2px_2px_0_#111] hover:bg-white"
+                >
+                  <KeyRound className="h-3.5 w-3.5" />
+                  Add Your Sarvam API Key
+                </button>
+                <button
+                  type="button"
+                  onClick={dismissAiUnavailable}
+                  aria-label="Dismiss AI alert"
+                  className="rounded-lg border border-[#111] bg-white p-1 cursor-pointer hover:bg-[#FFE866]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </header>
 
-      <PreferencesModal open={prefsOpen} onClose={() => setPrefsOpen(false)} />
+      <ProfileModal
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        onOpenPreferences={() => onOpenSettings('track')}
+      />
     </>
   );
 }

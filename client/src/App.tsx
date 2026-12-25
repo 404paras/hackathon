@@ -1,14 +1,26 @@
-import { useState } from 'react';
 import { LoadingBlock } from './components/ui/LoadingBlock';
 import { AppProvider, useApp } from './context/AppContext';
+import { ExplorePathsPage } from './features/dashboard/ExplorePathsPage';
 import { HomeHubPage } from './features/dashboard/HomeHubPage';
+import { LearningPathDetailPage } from './features/dashboard/LearningPathDetailPage';
 import { Navbar } from './features/layout/Navbar';
 import { OnboardingPage } from './features/onboarding/OnboardingPage';
+import { SettingsPage } from './features/settings/SettingsPage';
 import { TopicStudioPage } from './features/studio/TopicStudioPage';
+import { useAppRouter } from './hooks/useAppRouter';
 
 function BrainArcadeShell() {
   const { user, hydrating } = useApp();
-  const [activeTopic, setActiveTopic] = useState<string | null>(null);
+  const {
+    route,
+    canGoBack,
+    goHome,
+    goExplorePaths,
+    goPathDetail,
+    goTopic,
+    goSettings,
+    goBack,
+  } = useAppRouter();
 
   if (hydrating) {
     return (
@@ -25,24 +37,51 @@ function BrainArcadeShell() {
 
   return (
     <div className="min-h-dvh flex flex-col">
-      <Navbar onGoHome={() => setActiveTopic(null)} />
+      <Navbar
+        canGoBack={canGoBack}
+        isSettingsActive={route.name === 'settings'}
+        onGoBack={goBack}
+        onGoHome={() => goHome()}
+        onOpenSettings={goSettings}
+      />
 
       <div className="flex-1 pt-[64px] sm:pt-[68px]">
         {!user ? (
-          <OnboardingPage onComplete={() => setActiveTopic(null)} />
-        ) : activeTopic ? (
+          <OnboardingPage onComplete={() => goHome(true)} />
+        ) : route.name === 'topic' ? (
           <TopicStudioPage
-            topicTitle={activeTopic}
-            onBackHome={() => setActiveTopic(null)}
-            onOpenTopic={(title) => setActiveTopic(title)}
+            topicTitle={route.topicTitle}
+            onBackHome={() => goHome()}
+            onOpenTopic={goTopic}
+          />
+        ) : route.name === 'pathDetail' ? (
+          <LearningPathDetailPage
+            pathId={route.pathId}
+            onStartTopic={goTopic}
+            onOpenSettings={() => goSettings('track')}
+          />
+        ) : route.name === 'explorePaths' ? (
+          <ExplorePathsPage
+            onOpenPathDetail={goPathDetail}
+            onOpenSettings={() => goSettings('track')}
+          />
+        ) : route.name === 'settings' ? (
+          <SettingsPage
+            initialTab={route.tab}
+            onSelectTab={(tab) => goSettings(tab)}
+            onSavedTrack={goExplorePaths}
           />
         ) : (
-          <HomeHubPage onOpenTopic={(title) => setActiveTopic(title)} />
+          <HomeHubPage
+            onOpenTopic={goTopic}
+            onOpenExplorePaths={goExplorePaths}
+            onOpenPathDetail={goPathDetail}
+          />
         )}
       </div>
 
       <footer className="mt-10 border-t-2 border-[#111]/15 py-5 text-center font-mono text-[11px] font-bold text-[#555]">
-        BrainArcade · Powered by 5 Sarvam AI Models (105B · Conversations · Bulbul v4 · Saaras v4 · Mayura)
+        BrainArcade · Powered by Sarvam AI Models
       </footer>
     </div>
   );

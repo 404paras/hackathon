@@ -297,5 +297,11 @@ client/src/
   - Extended client translation hooks (`useDashboardTranslation`, `useBriefTranslation`, `useDeepDiveTranslation`, `useQuizTranslation`) to cover Daily Spark, Skill Map, Stamp Book, diagram node/edge labels, related topics, and Mastery Quiz.
   - Fixed `AudioSparkPlayer` race condition by blocking Play until native audio translation completes; verified all 8 languages live with `bulbul:v4-flash`.
   - Upgraded `TutorDrawer` + `CurriculumProvider` to auto-translate existing chat messages/option chips on mid-chat language switch (`বাংলা → हिन्दी`) and lock new replies strictly to the active language.
+- [x] **9.7** **Arcade Mini-Games, Study Zine Comic Recap, Shareable Profile Card & Vitest Suite:**
+  - Completed all 5 playable mini-game cabinets (`SortRushGame`, `PipelineBuilderGame`, `MythBusterGame`, `ClozeBlitzGame`, `MemoryPairsGame`) and `ArcadeFloorView` orchestrator wired as the 4th tab (`grid-cols-2 sm:grid-cols-4`) in `TopicStudioPage` + quick link in `VisualBriefView`, backed by Web Audio SFX (`useGameSfx`) and one-time `+15 XP` cabinet bonuses (`POST /api/progress/game-complete`).
+  - Built 4-panel **Study Zine** comic recap (`ZinePageView`), HiDPI HTML5 Canvas PNG exporter (`exportZinePng.ts`), post-mastery minting/collection inside `MasteryStampModal`, and right-rail `StudyZineBook` flipbook + `🖼` badge in `StampBook`.
+  - Built **Profile Modal & Shareable Learner Card** (`ProfileModal.tsx`, `profileCardCanvas.ts`) supporting `1200×675` Post and `1080×1350` Story PNG downloads + Web Share / clipboard fallback, and removed `LanguagePicker` from `Navbar.tsx` (keeping Comfort Language cleanly inside `PreferencesModal.tsx`).
+  - Aligned all XP & pass-threshold copy across `MasteryQuizView`, `VoiceFeynmanCard`, and `SkillMap` with `GAMIFICATION_RULES`.
+  - Added `vitest` to `server/` with 12 passing unit tests covering `gameSanitizers` (all 5 formats + zine fallback) and `ProgressService.completeGame`/`collectZine` (one-time XP dedupe, loss = 0 XP, multi-format).
 
-**✅ Checkpoint CP-9 (PASSED):** Full production build (`server` + `client`, 0 errors) and live API + headless Chrome verification passed across all 8 languages (reading + `spoken-form-in-native` Bulbul MP3 audio, fixed navbar, and mid-chat Bengali → Hindi tutor switch).
+**✅ Checkpoint CP-9 (PASSED):** 12/12 server Vitest unit tests, clean production builds (`server` + `client`, 0 errors), and live MongoDB Atlas + headless Chrome `375px` verification passed.

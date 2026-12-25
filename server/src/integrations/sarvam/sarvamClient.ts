@@ -1,32 +1,86 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { SarvamAIClient } from 'sarvamai';
 import { env } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
+import { summarizeSafeError } from '../../utils/logRedactor.js';
 
-let clientInstance: SarvamAIClient | null = null;
+let defaultClientInstance: SarvamAIClient | null = null;
+const requestApiKeyContext = new AsyncLocalStorage<string>();
 
 /**
- * Returns the lazily initialized singleton official `SarvamAIClient`.
+ * Executes a request handler with a per-request user-provided Sarvam API key
+ * (decrypted from the user's HttpOnly AES-256-GCM cookie).
+ */
+export function runWithSarvamApiKey<T>(apiKey: string | undefined, fn: () => T): T {
+  if (!apiKey) return fn();
+  return requestApiKeyContext.run(apiKey, fn);
+}
+
+/**
+ * Returns the active `SarvamAIClient` — preferring a verified per-request user key
+ * when present, otherwise falling back to the server's configured singleton client.
+ * Never discloses internal configuration variable names or `.env` details to clients.
  */
 export function getSarvamClient(): SarvamAIClient {
+  const userKey = requestApiKeyContext.getStore();
+  if (userKey) {
+    return new SarvamAIClient({
+      apiSubscriptionKey: userKey,
+      timeoutInSeconds: 50,
+      maxRetries: 2,
+    });
+  }
+
   if (!env.SARVAM_API_KEY) {
+    console.error('[AI Config] Upstream AI credentials are not configured on this server.');
     throw new AppError(
-      'SARVAM_API_KEY is not configured in .env.',
-      500,
-      'SARVAM_KEY_MISSING'
+      'AI service is temporarily unavailable. You can add your own Sarvam API key in Preferences.',
+      503,
+      'AI_SERVICE_UNAVAILABLE'
     );
   }
-  if (!clientInstance) {
-    clientInstance = new SarvamAIClient({
+  if (!defaultClientInstance) {
+    defaultClientInstance = new SarvamAIClient({
       apiSubscriptionKey: env.SARVAM_API_KEY,
       timeoutInSeconds: 50,
       maxRetries: 2,
     });
   }
-  return clientInstance;
+  return defaultClientInstance;
 }
 
 /**
- * Maps Sarvam API HTTP error codes (401/402/403/429) to clean operational AppErrors.
+ * Sends a lightweight live verification request to Sarvam AI to confirm a user-supplied
+ * API key is genuinely valid before accepting and encrypting it.
+ */
+export async function verifySarvamApiKey(candidateKey: string): Promise<boolean> {
+  const cleanKey = candidateKey.trim();
+  if (!cleanKey || cleanKey.length < 12) return false;
+
+  const testClient = new SarvamAIClient({
+    apiSubscriptionKey: cleanKey,
+    timeoutInSeconds: 15,
+    maxRetries: 0,
+  });
+
+  try {
+    const res = await testClient.chat.completionsV2({
+      model: 'sarvam-105b',
+      reasoning_effort: 'none',
+      messages: [{ role: 'user', content: 'Reply with OK.' }],
+      max_tokens: 5,
+      temperature: 0,
+    });
+    return Boolean(res?.choices && res.choices.length > 0);
+  } catch (err) {
+    console.warn(`[BYOK Verify] Candidate key rejected: ${summarizeSafeError(err)}`);
+    return false;
+  }
+}
+
+/**
+ * Maps upstream AI HTTP error codes (401/402/403/429) to safe, non-leaky operational AppErrors.
+ * Detailed sanitized diagnostics remain strictly in server logs.
  */
 export function mapSarvamError(err: unknown, context: string): AppError {
   if (err instanceof AppError) return err;
@@ -36,34 +90,28 @@ export function mapSarvamError(err: unknown, context: string): AppError {
       ? Number((err as { statusCode?: number }).statusCode)
       : undefined;
 
-  const message = err instanceof Error ? err.message : String(err);
+  console.error(
+    `[AI Upstream Error:${context}] status=${statusCode ?? 'unknown'} ${summarizeSafeError(err)}`
+  );
 
-  if (statusCode === 402) {
+  if (statusCode === 401 || statusCode === 402 || statusCode === 403) {
     return new AppError(
-      'Sarvam AI credits are exhausted. Please top up your Sarvam dashboard.',
-      402,
-      'SARVAM_CREDITS_EXHAUSTED'
-    );
-  }
-  if (statusCode === 401 || statusCode === 403) {
-    return new AppError(
-      'Sarvam AI rejected the API key. Check SARVAM_API_KEY in .env.',
-      403,
-      'SARVAM_AUTH_FAILED'
+      'AI service is temporarily unavailable. You can add your own Sarvam API key in Preferences.',
+      503,
+      'AI_SERVICE_UNAVAILABLE'
     );
   }
   if (statusCode === 429) {
     return new AppError(
-      'Sarvam AI rate limit reached. Please retry in a few seconds.',
+      'Too many AI requests right now. Retry shortly or add your own Sarvam API key in Preferences.',
       429,
-      'SARVAM_RATE_LIMITED'
+      'AI_RATE_LIMITED'
     );
   }
 
-  console.error(`[Sarvam Error:${context}]`, message);
   return new AppError(
-    `Sarvam AI failed during ${context}. Please try again.`,
+    'AI service encountered a temporary error. Please try again.',
     502,
-    'SARVAM_UPSTREAM_ERROR'
+    'AI_UPSTREAM_ERROR'
   );
 }

@@ -1,6 +1,7 @@
 import { ArrowRight, CheckCircle2, Lock, Sparkles } from 'lucide-react';
 import { ArcadeBadge } from '../../components/ui/ArcadeBadge';
 import { ArcadeCard } from '../../components/ui/ArcadeCard';
+import { GAMIFICATION_RULES } from '../../config/constants';
 import { getUi } from '../../config/i18n';
 import type { SkillMapNode, SupportedLang } from '../../types';
 
@@ -80,7 +81,7 @@ export function SkillMap({
               <div className="mt-3 flex items-center justify-between font-mono text-[11px] font-bold text-[#333]">
                 <span>
                   {isMastered
-                    ? `+${node.xpEarned ?? 100} XP`
+                    ? `+${node.xpEarned ?? GAMIFICATION_RULES.XP_PER_CORRECT_MCQ * 3 + GAMIFICATION_RULES.XP_MASTERY_BONUS} XP`
                     : isActive
                       ? ui.tapToSpark
                       : ui.unlockEarly}

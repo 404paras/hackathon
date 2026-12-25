@@ -1,26 +1,209 @@
-import type { ITopicBrief, ITopicDeepDive, ITopicQuiz, IUser } from '../types/domain.js';
+import type {
+  GameFormat,
+  ILearningPath,
+  ITopicBrief,
+  ITopicDeepDive,
+  ITopicGame,
+  ITopicQuiz,
+  IUser,
+  IUserProgress,
+  IZinePage,
+} from '../types/domain.js';
 import { getTodayDateString } from '../utils/date.js';
 
 export const DEMO_EMAIL = 'aarav.demo@brainarcade.app';
 
+/** Shape of each pre-seeded mastered topic entry for the demo persona. */
+export interface DemoMasteredTopic
+  extends Pick<
+    IUserProgress,
+    'topicSlug' | 'topicTitle' | 'mcqScore' | 'mcqTotal' | 'voiceScore' | 'xpEarned' | 'zineCollected'
+  > {}
+
+export function buildDemoLearningPaths(): ILearningPath[] {
+  const generatedAt = new Date().toISOString();
+  return [
+    {
+      id: 'sys-design-interview',
+      title: 'System Design Interview Track',
+      description:
+        'Master high-scale distributed building blocks from traffic routing to sharded data.',
+      completionCriteria:
+        'Master all 6 modules sequentially (2/3 MCQ or Voice Teach-Back) to complete this track.',
+      estimatedMinutes: 30,
+      recommended: true,
+      focusTag: 'Recommended · Interviews',
+      generatedAt,
+      modules: [
+        {
+          order: 1,
+          slug: 'load-balancers',
+          title: 'Load Balancers',
+          summary: 'Distribute traffic cleanly across fleets with health checks and L4/L7 routing.',
+          estimatedMinutes: 5,
+        },
+        {
+          order: 2,
+          slug: 'redis-caching',
+          title: 'Redis Caching',
+          summary: 'Cut database latency from 80ms to 1ms using cache-aside and eviction policies.',
+          estimatedMinutes: 5,
+        },
+        {
+          order: 3,
+          slug: 'cdn-edge-networks',
+          title: 'CDN Edge Networks',
+          summary: 'Serve static and dynamic payloads from edge PoPs close to every user.',
+          estimatedMinutes: 4,
+        },
+        {
+          order: 4,
+          slug: 'rate-limiting',
+          title: 'Rate Limiting',
+          summary: 'Protect APIs against spikes and bots with Token Bucket and Sliding Window.',
+          estimatedMinutes: 5,
+        },
+        {
+          order: 5,
+          slug: 'consistent-hashing',
+          title: 'Consistent Hashing',
+          summary: 'Scale cache clusters smoothly without wiping 90% of keys when a server joins.',
+          estimatedMinutes: 5,
+        },
+        {
+          order: 6,
+          slug: 'database-sharding',
+          title: 'Database Sharding',
+          summary: 'Split massive tables horizontally across shards while dodging hotspots.',
+          estimatedMinutes: 6,
+        },
+      ],
+    },
+    {
+      id: 'reliability-resilience',
+      title: 'Fault Tolerance & Reliability Track',
+      description:
+        'Build production backends that survive downstream outages, retries, and sudden traffic spikes.',
+      completionCriteria:
+        'Master all 5 resilience modules sequentially to earn the Reliability Track Seal.',
+      estimatedMinutes: 25,
+      recommended: false,
+      focusTag: 'Production Reliability',
+      generatedAt,
+      modules: [
+        {
+          order: 1,
+          slug: 'load-balancers',
+          title: 'Load Balancers',
+          summary: 'Route around failing servers automatically with smart health checks.',
+          estimatedMinutes: 5,
+        },
+        {
+          order: 2,
+          slug: 'rate-limiting',
+          title: 'Rate Limiting',
+          summary: 'Shed excess traffic gracefully before downstream databases overload.',
+          estimatedMinutes: 5,
+        },
+        {
+          order: 3,
+          slug: 'circuit-breakers',
+          title: 'Circuit Breakers',
+          summary: 'Fail fast when a dependency degrades so cascading outages never spread.',
+          estimatedMinutes: 5,
+        },
+        {
+          order: 4,
+          slug: 'idempotency-keys',
+          title: 'Idempotency Keys',
+          summary: 'Make retries 100% safe so payments and mutations never execute twice.',
+          estimatedMinutes: 5,
+        },
+        {
+          order: 5,
+          slug: 'message-queues',
+          title: 'Message Queues',
+          summary: 'Buffer traffic bursts asynchronously with durable queues and backpressure.',
+          estimatedMinutes: 5,
+        },
+      ],
+    },
+    {
+      id: 'caching-performance',
+      title: 'High-Speed Caching & Latency Track',
+      description:
+        'Master sub-millisecond performance engineering across Redis, Edge CDNs, invalidation, and probabilistic filters.',
+      completionCriteria:
+        'Master all 5 performance modules sequentially to conquer latency bottlenecks.',
+      estimatedMinutes: 24,
+      recommended: false,
+      focusTag: 'Latency & Caching',
+      generatedAt,
+      modules: [
+        {
+          order: 1,
+          slug: 'redis-caching',
+          title: 'Redis Caching',
+          summary: 'Serve hot reads in under 1ms using cache-aside and smart TTLs.',
+          estimatedMinutes: 5,
+        },
+        {
+          order: 2,
+          slug: 'cdn-edge-networks',
+          title: 'CDN Edge Networks',
+          summary: 'Bring assets and API responses physically closer to global users.',
+          estimatedMinutes: 4,
+        },
+        {
+          order: 3,
+          slug: 'cache-invalidation',
+          title: 'Cache Invalidation Strategies',
+          summary: 'Compare TTLs, write-through, write-back, and event-driven invalidation.',
+          estimatedMinutes: 5,
+        },
+        {
+          order: 4,
+          slug: 'consistent-hashing',
+          title: 'Consistent Hashing',
+          summary: 'Add or remove cache nodes without triggering a cluster-wide miss storm.',
+          estimatedMinutes: 5,
+        },
+        {
+          order: 5,
+          slug: 'bloom-filters',
+          title: 'Bloom Filters',
+          summary: 'Reject missing-key lookups in O(1) memory before they hit disk.',
+          estimatedMinutes: 5,
+        },
+      ],
+    },
+  ];
+}
+
 export function buildDemoUserSeed(): Omit<IUser, 'id' | 'createdAt'> {
   const today = getTodayDateString();
-  // Set lastActiveDate to yesterday so completing today's demo quiz bumps streak from 6 -> 7!
+  // Set lastActiveDate to yesterday so completing today's Daily Spark bumps streak from 6 -> 7!
   const yesterday = new Date(Date.now() + 5.5 * 3600 * 1000 - 86400 * 1000)
     .toISOString()
     .slice(0, 10);
+  const paths = buildDemoLearningPaths();
 
   return {
     name: 'Aarav Sharma',
     email: DEMO_EMAIL,
     isDemo: true,
-    fieldOfStudy: 'Computer Science — System Design',
+    fieldOfStudy: 'Computer Science & System Design',
+    fieldsOfStudy: ['Computer Science & System Design'],
     level: 'intermediate',
-    goal: 'Crack backend & system design interviews',
+    goal: 'Crack technical interviews',
+    goals: ['Crack technical interviews'],
     preferredLang: 'en-IN',
     streakCount: 6,
     lastActiveDate: yesterday,
     totalXp: 420,
+    learningPath: paths[0],
+    learningPaths: paths,
+    activeLearningPathId: paths[0].id,
     dailySparkTitle: 'Consistent Hashing',
     dailySparkTeaser:
       'Why adding one new server breaks naive modulo hashing — and the circular ring trick used by Discord & Spotify.',
@@ -28,7 +211,7 @@ export function buildDemoUserSeed(): Omit<IUser, 'id' | 'createdAt'> {
   };
 }
 
-export const DEMO_MASTERED_TOPICS = [
+export const DEMO_MASTERED_TOPICS: DemoMasteredTopic[] = [
   {
     topicSlug: 'load-balancers',
     topicTitle: 'Load Balancers',
@@ -36,6 +219,7 @@ export const DEMO_MASTERED_TOPICS = [
     mcqTotal: 3,
     voiceScore: 8.8,
     xpEarned: 125,
+    zineCollected: true,
   },
   {
     topicSlug: 'redis-caching',
@@ -60,8 +244,9 @@ export const DEMO_MASTERED_TOPICS = [
     mcqTotal: 3,
     voiceScore: null,
     xpEarned: 90,
+    zineCollected: true,
   },
-] as const;
+];
 
 export const DEMO_CONSISTENT_HASHING_BRIEF: ITopicBrief = {
   subtitle: 'How Discord & Amazon scale servers without wiping out 90% of their cache',
@@ -71,37 +256,48 @@ export const DEMO_CONSISTENT_HASHING_BRIEF: ITopicBrief = {
     'Imagine a circular dinner table with 4 servers seated around it. Every incoming user request lands on the table edge and walks clockwise until it meets the very first server chair. When a 5th server pulls up a chair, only the guests sitting right before that new chair shift over—everyone else stays untouched!',
   diagram: {
     layout: 'cycle',
-    caption: 'Tap any node to trace how keys walk clockwise on the Hash Ring (0 → 2³² − 1)',
+    caption: 'Step through how key "user:404" routes cleanly around the Hash Ring without cache storms.',
+    exampleInput: 'Cache lookup: GET("user:404") on a 4-server cluster',
     nodes: [
       {
         id: 'req',
         label: 'Incoming Key',
-        detail: 'A user ID or cache key (e.g., "user:404") is passed through a fast hash function like MurmurHash.',
+        detail: 'A user ID or cache key ("user:404") passes through a fast hash function like MurmurHash.',
         role: 'start',
+        sampleState: 'hash("user:404") -> position 142 deg',
+        whatIfBroken: 'Without a uniform hash function, keys pile onto one arc of the ring and overload a single server.',
       },
       {
         id: 'ring',
         label: 'Hash Ring',
-        detail: 'Both keys and server IDs are mapped onto the same circular space from 0 to 2³² − 1.',
+        detail: 'Both keys and server IDs live on the exact same circular space from 0 to 2³² − 1.',
         role: 'process',
+        sampleState: 'S1@40 deg · S2@130 deg · S3@210 deg · S4@310 deg',
+        whatIfBroken: 'If you use hash(key) % N instead of a ring, adding 1 server remaps ~80-90% of all cached keys instantly.',
       },
       {
         id: 'walk',
         label: 'Walk Clockwise',
-        detail: 'From the key’s position on the ring, move clockwise until you hit the first live server node.',
+        detail: 'From the key’s ring angle (142 deg), walk clockwise until you hit the first live server.',
         role: 'highlight',
+        sampleState: '142 deg -> first server clockwise is S3 @ 210 deg',
+        whatIfBroken: 'Without deterministic clockwise routing, two app servers could look up the same user on different cache nodes.',
       },
       {
         id: 'vnode',
         label: 'Virtual Nodes',
-        detail: 'Each physical server gets multiple points around the ring so traffic stays evenly balanced.',
+        detail: 'Each physical server claims ~100 virtual positions around the ring so load stays smooth.',
         role: 'process',
+        sampleState: 'S3 owns 100 thin slices -> 25% +/- 1% traffic share',
+        whatIfBroken: 'With only 1 point per server, random gaps create 3x hotter servers and cascading timeouts.',
       },
       {
         id: 'hit',
         label: 'Minimal Reshuffle',
-        detail: 'Adding or losing a server moves only ~1/N keys instead of flushing the entire cluster cache!',
+        detail: 'Adding Server S5 @ 180 deg moves ONLY keys between 130-180 deg — everyone else stays cached!',
         role: 'outcome',
+        sampleState: 'S5 joins @ 180 deg -> only ~1/5 keys shift!',
+        whatIfBroken: 'During a traffic spike, flushing the whole cache sends a stampede straight into your primary database.',
       },
     ],
     edges: [
@@ -223,3 +419,185 @@ export const DEMO_CONSISTENT_HASHING_QUIZ: ITopicQuiz = {
     'Adding or removing a server only moves a small fraction (1/N) of neighboring keys',
   ],
 };
+
+/**
+ * Pre-cached arcade cabinets for the demo topic so judges feel the Arcade instantly.
+ * Keyed by format for `topicRepo.saveGame(slug, level, style, format, game)`.
+ */
+export const DEMO_CONSISTENT_HASHING_GAMES: Partial<Record<GameFormat, ITopicGame>> = {
+  'sort-rush': {
+    format: 'sort-rush',
+    title: 'Hash Style Showdown',
+    timeLimitSec: 75,
+    payload: {
+      instructions: 'Tap each trait into the hashing scheme it truly belongs to!',
+      buckets: [
+        { name: 'Modulo Hashing', hint: 'Routes with hash(key) % N — placement tied to server count' },
+        { name: 'Consistent Hashing', hint: 'Ring-based routing that survives cluster resizing' },
+      ],
+      items: [
+        {
+          term: 'Remaps ~80–95% of keys when a server is added',
+          bucket: 'Modulo Hashing',
+          explanation: 'The remainder changes for nearly every key the moment N changes.',
+        },
+        {
+          term: 'Remaps only ~K/N neighboring keys on resize',
+          bucket: 'Consistent Hashing',
+          explanation: 'Only keys between the old and new ring positions shift ownership.',
+        },
+        {
+          term: 'Places servers & keys on one 0 → 2³²−1 ring',
+          bucket: 'Consistent Hashing',
+          explanation: 'Both live on the same circular space and keys walk clockwise to a server.',
+        },
+        {
+          term: 'Adding a server forces a full cache flush',
+          bucket: 'Modulo Hashing',
+          explanation: 'Since nearly all keys move, the old cache entries are useless — classic cache stampede.',
+        },
+        {
+          term: 'Uses 100–200 virtual nodes per server',
+          bucket: 'Consistent Hashing',
+          explanation: 'Virtual nodes spread each server across the ring for even load.',
+        },
+        {
+          term: 'Lookup is a single O(1) remainder calc',
+          bucket: 'Modulo Hashing',
+          explanation: 'Fast per key — but the mapping is brittle when N changes.',
+        },
+        {
+          term: 'Powers Discord, DynamoDB & Cassandra routing',
+          bucket: 'Consistent Hashing',
+          explanation: 'Production distributed systems rely on the ring for elastic scaling.',
+        },
+      ],
+    },
+  },
+  'myth-buster': {
+    format: 'myth-buster',
+    title: 'Ring Myths Busted',
+    timeLimitSec: 100,
+    payload: {
+      instructions: 'Rapid-fire: FACT or CAP on each consistent hashing statement!',
+      statements: [
+        {
+          claim: 'Adding one server to a consistent hash ring remaps almost every key.',
+          isTrue: false,
+          explanation: 'Only the keys between the new node and its clockwise neighbor move — roughly K/N.',
+        },
+        {
+          claim: 'Virtual nodes exist to stop one physical server from owning a huge ring slice.',
+          isTrue: true,
+          explanation: 'Many virtual positions smooth out random clustering on small clusters.',
+        },
+        {
+          claim: 'In modulo hashing, the server count N is part of the key placement math.',
+          isTrue: true,
+          explanation: 'hash(key) % N means changing N changes almost every placement.',
+        },
+        {
+          claim: 'Consistent hashing lookup requires scanning the whole ring linearly.',
+          isTrue: false,
+          explanation: 'A sorted array of positions allows binary search in O(log M).',
+        },
+        {
+          claim: 'Discord and Amazon DynamoDB use consistent hashing in production.',
+          isTrue: true,
+          explanation: 'Both route data with hash rings (with virtual nodes) at massive scale.',
+        },
+        {
+          claim: 'Consistent hashing guarantees zero cache misses when scaling.',
+          isTrue: false,
+          explanation: 'It minimizes misses (~1/N keys), not eliminates them.',
+        },
+      ],
+    },
+  },
+};
+
+/**
+ * Pre-minted Study Zine comic pages for already-mastered demo topics so the
+ * Zine book on the Home Hub is instantly full for judges.
+ */
+export const DEMO_ZINE_PAGES: { slug: string; zine: IZinePage }[] = [
+  {
+    slug: 'load-balancers',
+    zine: {
+      zineTitle: 'The Traffic Cop',
+      stripSummary: 'Load Balancers keep a herd of sweaty servers from trampling each other.',
+      panels: [
+        {
+          panelNumber: 1,
+          panelTitle: 'Rush Hour',
+          visualDirection:
+            'Wide shot: a tidal wave of user requests crashing toward one tiny, sweating server.',
+          speechBubble: 'HELP. I cannot serve a million people alone!',
+          takeawayLine: 'One server = one giant bottleneck.',
+        },
+        {
+          panelNumber: 2,
+          panelTitle: 'Enter the Cop',
+          visualDirection:
+            'A cheerful traffic cop in a yellow jacket steps in with two signal cones.',
+          speechBubble: 'Nobody panic — I will split you into neat lanes.',
+          takeawayLine: 'The LB spreads requests across servers.',
+        },
+        {
+          panelNumber: 3,
+          panelTitle: 'The Playbook',
+          visualDirection:
+            'The cop flips a chunky manual: Round Robin | Least Connections | IP Hash.',
+          speechBubble:
+            'Round Robin shares equally; Least Connections sends you to the chilliest server.',
+          takeawayLine: 'Algorithms decide who gets which lane.',
+        },
+        {
+          panelNumber: 4,
+          panelTitle: 'Health Checks',
+          visualDirection: 'One server keels over with X eyes; the cop calmly reroutes its lane.',
+          speechBubble: 'Server 3 down? No sweat — its traffic flows to the rest.',
+          takeawayLine: 'Dead servers get evicted instantly.',
+        },
+      ],
+    },
+  },
+  {
+    slug: 'rate-limiting',
+    zine: {
+      zineTitle: 'The Bouncer List',
+      stripSummary: 'Rate Limiting is the club bouncer that keeps APIs from getting trampled.',
+      panels: [
+        {
+          panelNumber: 1,
+          panelTitle: 'Stampede Night',
+          visualDirection: 'A horde of angry bots hammering one tiny API door.',
+          speechBubble: 'One more viral launch and the database faints!',
+          takeawayLine: 'Unbounded traffic melts backends.',
+        },
+        {
+          panelNumber: 2,
+          panelTitle: 'The Bouncer',
+          visualDirection: 'A burly bouncer with a stopwatch and a clicker counter at the door.',
+          speechBubble: 'Easy — 100 requests per minute per user. That is the rule.',
+          takeawayLine: 'Limits cap how often a client may call.',
+        },
+        {
+          panelNumber: 3,
+          panelTitle: 'The Buckets',
+          visualDirection:
+            'The bouncer pours tokens into two hourglass-shaped buckets labeled Token & Leaky.',
+          speechBubble: 'Tokens refill over time; spend one to get in, wait when empty.',
+          takeawayLine: 'Token bucket bursts; leaky bucket smooths.',
+        },
+        {
+          panelNumber: 4,
+          panelTitle: '429: Slow Down',
+          visualDirection: 'An angry bot walks away with a glowing 429 stamp on its forehead.',
+          speechBubble: 'Too Many Requests — come back in 60 seconds.',
+          takeawayLine: "429 is how APIs say 'not so fast'.",
+        },
+      ],
+    },
+  },
+];
