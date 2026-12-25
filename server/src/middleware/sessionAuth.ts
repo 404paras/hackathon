@@ -83,24 +83,26 @@ export function parseCookieHeader(cookieHeader: string | undefined): Record<stri
   return result;
 }
 
+function getCookieBaseOptions() {
+  const isProd = env.NODE_ENV === 'production';
+  return {
+    httpOnly: true,
+    sameSite: (isProd ? 'none' : 'lax') as 'none' | 'lax',
+    secure: isProd,
+    path: '/',
+  };
+}
+
 export function setSessionCookie(res: Response, userId: string): void {
   const token = createSessionToken(userId);
   res.cookie(SESSION_COOKIE_NAME, token, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: env.NODE_ENV === 'production',
-    path: '/',
+    ...getCookieBaseOptions(),
     maxAge: SESSION_TTL_SECONDS * 1000,
   });
 }
 
 export function clearSessionCookie(res: Response): void {
-  res.clearCookie(SESSION_COOKIE_NAME, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: env.NODE_ENV === 'production',
-    path: '/',
-  });
+  res.clearCookie(SESSION_COOKIE_NAME, getCookieBaseOptions());
 }
 
 export function setByokCookie(
@@ -110,22 +112,14 @@ export function setByokCookie(
 ): { fingerprint: string; hint: string } {
   const { sealed, fingerprint, hint } = sealUserApiKey(userId, apiKey);
   res.cookie(BYOK_COOKIE_NAME, sealed, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: env.NODE_ENV === 'production',
-    path: '/',
+    ...getCookieBaseOptions(),
     maxAge: SESSION_TTL_SECONDS * 1000,
   });
   return { fingerprint, hint };
 }
 
 export function clearByokCookie(res: Response): void {
-  res.clearCookie(BYOK_COOKIE_NAME, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: env.NODE_ENV === 'production',
-    path: '/',
-  });
+  res.clearCookie(BYOK_COOKIE_NAME, getCookieBaseOptions());
 }
 
 export function readByokStatus(
