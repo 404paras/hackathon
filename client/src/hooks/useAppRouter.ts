@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { SettingsTab } from '../context/AppContext';
 
+export type StudioTab = 'brief' | 'deepDive' | 'arcade' | 'quiz';
+
 export type AppRoute =
   | { name: 'home' }
   | { name: 'explorePaths' }
   | { name: 'pathDetail'; pathId: string }
-  | { name: 'topic'; topicTitle: string }
+  | { name: 'topic'; topicTitle: string; tab: StudioTab }
   | { name: 'settings'; tab: SettingsTab };
 
 function parseLocation(): AppRoute {
@@ -31,10 +33,13 @@ function parseLocation(): AppRoute {
   if (pathname.startsWith('/topic/')) {
     const rawTitle = pathname.slice('/topic/'.length);
     if (rawTitle) {
+      const rawTab = search.get('tab');
+      const tab: StudioTab =
+        rawTab === 'deepDive' || rawTab === 'arcade' || rawTab === 'quiz' ? rawTab : 'brief';
       try {
-        return { name: 'topic', topicTitle: decodeURIComponent(rawTitle) };
+        return { name: 'topic', topicTitle: decodeURIComponent(rawTitle), tab };
       } catch {
-        return { name: 'topic', topicTitle: rawTitle };
+        return { name: 'topic', topicTitle: rawTitle, tab };
       }
     }
     return { name: 'home' };
@@ -52,7 +57,7 @@ function parseLocation(): AppRoute {
 
 /**
  * Lightweight History API router giving BrainArcade real, bookmarkable URLs
- * (`/`, `/paths`, `/paths/:id`, `/topic/:title`, `/settings`) with native Back/Forward support.
+ * (`/`, `/paths`, `/paths/:id`, `/topic/:title[?tab=deepDive|arcade|quiz]`, `/settings`) with native Back/Forward support.
  */
 export function useAppRouter() {
   const [route, setRoute] = useState<AppRoute>(() => parseLocation());
@@ -89,7 +94,11 @@ export function useAppRouter() {
     [navigate]
   );
   const goTopic = useCallback(
-    (topicTitle: string) => navigate(`/topic/${encodeURIComponent(topicTitle)}`),
+    (topicTitle: string, tab: StudioTab = 'brief', replace = false) =>
+      navigate(
+        `/topic/${encodeURIComponent(topicTitle)}${tab === 'brief' ? '' : `?tab=${tab}`}`,
+        replace
+      ),
     [navigate]
   );
   const goSettings = useCallback(

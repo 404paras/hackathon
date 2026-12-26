@@ -1,4 +1,5 @@
 import {
+  ArrowDown,
   Award,
   CheckCircle2,
   Loader2,
@@ -17,6 +18,8 @@ import {
 } from '../../config/constants';
 import { getUi } from '../../config/i18n';
 import type { SupportedLang, TopicQuiz, VoiceGradeResult } from '../../types';
+import { isTypingTarget } from '../../utils/keyboard';
+import { quizAnswersKey, readStored, writeStored } from '../../utils/studyProgress';
 import { VoiceFeynmanCard } from './VoiceFeynmanCard';
 
 interface MasteryQuizViewProps {
@@ -27,6 +30,12 @@ interface MasteryQuizViewProps {
   translating?: boolean;
   retrying?: boolean;
   submitting: boolean;
+  /** Saved-progress base key for this learner + topic + style; omit to disable persistence. */
+  storageKey?: string | null;
+  /** Opens the tutor drawer prefilled with a missed question. */
+  onAskTutor?: (prefill: string) => void;
+  /** Sends the learner back to the Deep Dive to revisit the material. */
+  onReviewDeepDive?: () => void;
   onChangeQuestionCount: (count: McqCountOption) => void;
   onRetryFreshQuestions: () => void;
   onComplete: (payload: {
@@ -50,6 +59,9 @@ export function MasteryQuizView({
   translating = false,
   retrying = false,
   submitting,
+  storageKey = null,
+  onAskTutor,
+  onReviewDeepDive,
   onChangeQuestionCount,
   onRetryFreshQuestions,
   onComplete,
@@ -58,11 +70,57 @@ export function MasteryQuizView({
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [voiceResult, setVoiceResult] = useState<VoiceGradeResult | null>(null);
 
-  // Reset picks whenever a new question set arrives (retry or count change)
+  // Answers are saved per exact question set (ids carry a per-generation salt), so a refresh
+  // resumes mid-quiz but a fresh retry set always starts clean.
+  const answersKey = quizAnswersKey(
+    storageKey,
+    quiz.questions.map((q) => q.id)
+  );
+
+  // Restore saved picks (validated against this quiz) whenever a question set arrives
   useEffect(() => {
-    setAnswers({});
+    const saved = readStored<{ answers?: Record<string, unknown> }>(answersKey)?.answers ?? {};
+    const restored: Record<string, number> = {};
+    for (const q of quiz.questions) {
+      const v = saved[q.id];
+      if (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < q.options.length) {
+        restored[q.id] = v;
+      }
+    }
+    setAnswers(restored);
     setVoiceResult(null);
-  }, [quiz]);
+  }, [quiz, answersKey]);
+
+  const pickAnswer = (questionId: string, optionIdx: number) => {
+    const next = { ...answers, [questionId]: optionIdx };
+    setAnswers(next);
+    writeStored(answersKey, { answers: next });
+  };
+
+  // Desktop shortcut: A-D answers the first unanswered question (never while typing / busy).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target) || submitting || retrying) {
+        return;
+      }
+      const optionIdx = e.key.length === 1 ? 'abcd'.indexOf(e.key.toLowerCase()) : -1;
+      if (optionIdx < 0) return;
+      const target = quiz.questions.find((q) => answers[q.id] === undefined);
+      if (target && optionIdx < target.options.length) pickAnswer(target.id, optionIdx);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [quiz, answers, answersKey, submitting, retrying]);
+
+  const nextUnansweredAfter = (fromIdx: number) =>
+    quiz.questions.find((q, i) => i > fromIdx && answers[q.id] === undefined);
+
+  const scrollToNext = (fromIdx: number) => {
+    const next = nextUnansweredAfter(fromIdx);
+    document
+      .getElementById(next ? `quiz-q-${next.id}` : 'quiz-submit')
+      ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
 
   const totalQuestions = quiz.questions.length;
   const minToPass = getMinMcqToPass(totalQuestions);
@@ -96,8 +154,7 @@ export function MasteryQuizView({
               {ui.proveYouKnow} {topicTitle}
             </h2>
             <p className="text-xs sm:text-sm text-[#222]">
-              Score <strong>{minToPass}/{totalQuestions}</strong> MCQs (or{' '}
-              <strong>7+/10</strong> Voice Teach-Back) to earn your Mastery Seal.
+              {ui.quizScoreHint(minToPass, totalQuestions, GAMIFICATION_RULES.MIN_VOICE_SCORE_TO_PASS)}
             </p>
           </div>
           <div className="font-mono text-sm font-extrabold rounded-xl border-2 border-[#111] bg-white px-3 py-1.5 shadow-[2px_2px_0_#111]">
@@ -108,7 +165,7 @@ export function MasteryQuizView({
         {/* Dynamic Question Count Selector */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-dashed border-[#111]/25 pt-2.5">
           <span className="font-mono text-[11px] font-extrabold uppercase text-[#222]">
-            Quiz Length:
+            {ui.quizLength}
           </span>
           <div className="flex flex-wrap items-center gap-1.5">
             {MCQ_COUNT_OPTIONS.map((count) => {
@@ -117,7 +174,8 @@ export function MasteryQuizView({
                 <button
                   key={count}
                   type="button"
-                  disabled={retrying || submitting}
+                  disabled={retrying || submitting || answeredCount > 0}
+                  title={answeredCount > 0 ? ui.quizLengthLocked : undefined}
                   onClick={() => {
                     if (!active) onChangeQuestionCount(count);
                   }}
@@ -127,7 +185,7 @@ export function MasteryQuizView({
                       : 'bg-white text-[#111] hover:bg-[#A7F3D0]'
                   }`}
                 >
-                  {count} MCQs
+                  {ui.mcqsLabel(count)}
                 </button>
               );
             })}
@@ -143,7 +201,7 @@ export function MasteryQuizView({
           const isCorrect = picked === q.correctIndex;
 
           return (
-            <ArcadeCard key={q.id} tone="white" className="space-y-3">
+            <ArcadeCard key={q.id} id={`quiz-q-${q.id}`} tone="white" className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <ArcadeBadge tone="white">
                   {ui.scenarioLabel} {String(qIdx + 1).padStart(2, '0')}
@@ -189,7 +247,7 @@ export function MasteryQuizView({
                       key={optIdx}
                       type="button"
                       disabled={hasPicked}
-                      onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: optIdx }))}
+                      onClick={() => pickAnswer(q.id, optIdx)}
                       className={`flex items-start gap-2.5 rounded-xl border-2 border-[#111] p-3 text-left text-sm sm:text-[15px] cursor-pointer transition disabled:cursor-default ${style}`}
                     >
                       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 border-[#111] bg-white font-mono text-xs font-extrabold">
@@ -205,6 +263,14 @@ export function MasteryQuizView({
                 <div className="rounded-xl border-2 border-[#111] bg-[#FFFDF5] p-3 text-xs sm:text-sm text-[#222]">
                   <strong className="font-mono uppercase text-[11px]">{ui.whyLabel} </strong>
                   {q.explanation}
+                  <button
+                    type="button"
+                    onClick={() => scrollToNext(qIdx)}
+                    className="mt-2.5 flex items-center gap-1 rounded-lg border-2 border-[#111] bg-white px-2.5 py-1.5 font-mono text-[11px] font-extrabold cursor-pointer hover:bg-[#FFE866]"
+                  >
+                    {nextUnansweredAfter(qIdx) ? ui.nextQuestion : ui.goToSubmit}
+                    <ArrowDown className="h-3 w-3" />
+                  </button>
                 </div>
               )}
             </ArcadeCard>
@@ -222,8 +288,51 @@ export function MasteryQuizView({
         onGraded={setVoiceResult}
       />
 
+      {/* Targeted review: what was missed, with a direct path to the tutor / the material */}
+      {allAnswered && !willPass && (
+        <ArcadeCard compact tone="coral" className="space-y-3">
+          <div className="font-display text-base sm:text-lg font-extrabold">
+            {ui.reviewMissed(totalQuestions - mcqScore)}
+          </div>
+          <ul className="space-y-2">
+            {quiz.questions.map((q, idx) =>
+              answers[q.id] === q.correctIndex ? null : (
+                <li
+                  key={q.id}
+                  className="flex items-start justify-between gap-2 rounded-xl border-2 border-[#111] bg-white p-2.5 text-xs sm:text-sm"
+                >
+                  <span className="min-w-0">
+                    <strong className="font-mono">Q{String(idx + 1).padStart(2, '0')}</strong>{' '}
+                    {q.scenario.length > 110 ? `${q.scenario.slice(0, 110)}…` : q.scenario}
+                  </span>
+                  {onAskTutor && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onAskTutor(
+                          `${q.scenario.slice(0, 280)} — why is "${q.options[q.correctIndex]}" correct?`
+                        )
+                      }
+                      className="shrink-0 rounded-lg border-2 border-[#111] bg-[#DDD6FE] px-2.5 py-1.5 font-mono text-[11px] font-extrabold cursor-pointer hover:bg-[#FFE866]"
+                    >
+                      {ui.askTutor}
+                    </button>
+                  )}
+                </li>
+              )
+            )}
+          </ul>
+          {onReviewDeepDive && (
+            <ArcadeButton type="button" variant="mint" onClick={onReviewDeepDive}>
+              {ui.reviewDeepDive}
+            </ArcadeButton>
+          )}
+        </ArcadeCard>
+      )}
+
       {/* Submit & Fresh-Retry Bar */}
       <ArcadeCard
+        id="quiz-submit"
         tone="white"
         className="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
       >
@@ -232,12 +341,12 @@ export function MasteryQuizView({
             {allAnswered
               ? willPass
                 ? `${ui.earnedStampPrompt} (${mcqScore}/${totalQuestions})`
-                : `${mcqScore}/${totalQuestions} — Need ${minToPass}/${totalQuestions} or Voice Rescue`
+                : ui.needScoreOrVoice(mcqScore, totalQuestions, minToPass)
               : ui.answerAllPrompt(totalQuestions)}
           </div>
           {allAnswered && !willPass && (
             <p className="text-xs text-[#555] mt-0.5">
-              Retry generates a brand-new set of non-repeating questions on this topic.
+              {ui.retryExplainer}
             </p>
           )}
         </div>
@@ -253,12 +362,12 @@ export function MasteryQuizView({
               {retrying ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Generating New Questions...
+                  {ui.generatingNewQuestions}
                 </>
               ) : (
                 <>
                   <RefreshCw className="h-4 w-4" />
-                  Retry with New Questions
+                  {ui.retryNewQuestions}
                 </>
               )}
             </ArcadeButton>

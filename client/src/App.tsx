@@ -45,12 +45,14 @@ function BrainArcadeShell() {
         onOpenSettings={goSettings}
       />
 
-      <div className="flex-1 pt-[64px] sm:pt-[68px]">
+      <div className="flex-1">
         {!user ? (
           <OnboardingPage onComplete={() => goHome(true)} />
         ) : route.name === 'topic' ? (
           <TopicStudioPage
             topicTitle={route.topicTitle}
+            tab={route.tab}
+            onChangeTab={(tab) => goTopic(route.topicTitle, tab, true)}
             onBackHome={() => goHome()}
             onOpenTopic={goTopic}
           />

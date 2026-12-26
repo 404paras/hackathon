@@ -24,7 +24,7 @@ interface NavbarProps {
 }
 
 /**
- * Responsive fixed Neo-Brutalist top navigation bar with contextual Back button,
+ * Responsive sticky Neo-Brutalist top navigation bar with contextual Back button,
  * dedicated Settings link (`/settings`), Profile modal, and an automatic AI-Down BYOK banner.
  */
 export function Navbar({
@@ -48,7 +48,7 @@ export function Navbar({
 
   return (
     <>
-      <header className="fixed top-0 left-0 right-0 z-40 border-b-[2.5px] border-[#111111] bg-[#FFFDF5]/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-40 border-b-[2.5px] border-[#111111] bg-[#FFFDF5]/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:px-5 sm:py-3">
           {/* Left: Contextual Back Button + Brand Logo */}
           <div className="flex items-center gap-2 min-w-0">
@@ -71,7 +71,7 @@ export function Navbar({
               aria-label="BrainArcade Home"
             >
               <BrandIcon size="md" />
-              <div className="leading-none">
+              <div className={`leading-none ${user ? 'hidden sm:block' : ''}`}>
                 <div className="font-display text-lg sm:text-xl font-extrabold tracking-tight">
                   Brain<span className="text-[#FF6B4A]">Arcade</span>
                 </div>
