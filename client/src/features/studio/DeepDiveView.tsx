@@ -16,6 +16,8 @@ import { ArcadeButton } from '../../components/ui/ArcadeButton';
 import { ArcadeCard } from '../../components/ui/ArcadeCard';
 import { getUi } from '../../config/i18n';
 import type { SupportedLang, TopicDeepDive } from '../../types';
+import { isTypingTarget } from '../../utils/keyboard';
+import { readStored, writeStored } from '../../utils/studyProgress';
 import { AudioSparkPlayer } from './AudioSparkPlayer';
 
 interface DeepDiveViewProps {
@@ -23,8 +25,17 @@ interface DeepDiveViewProps {
   deepDive: TopicDeepDive;
   language: SupportedLang;
   translating?: boolean;
+  /** Saved-progress key for this learner + topic + style; omit to disable persistence. */
+  storageKey?: string | null;
+  /** Fired once the learner reaches the final step (drives the journey bar's Study checkmark). */
+  onFinished?: () => void;
   onOpenQuiz: () => void;
   onOpenTutor: (prefill?: string) => void;
+}
+
+function savedStep(key: string | null | undefined): number {
+  const v = readStored<{ stepIdx?: unknown }>(key ?? null)?.stepIdx;
+  return typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : 0;
 }
 
 /**
@@ -38,21 +49,36 @@ export function DeepDiveView({
   deepDive,
   language,
   translating = false,
+  storageKey = null,
+  onFinished,
   onOpenQuiz,
   onOpenTutor,
 }: DeepDiveViewProps) {
   const ui = getUi(language);
-  const [stepIdx, setStepIdx] = useState(0);
+  const [stepIdx, setStepIdx] = useState(() => savedStep(storageKey));
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [autoNextVoice, setAutoNextVoice] = useState(false);
   const [autoPlayKey, setAutoPlayKey] = useState<string | null>(null);
   const steps = deepDive.steps || [];
 
   useEffect(() => {
-    setStepIdx(0);
+    setStepIdx(savedStep(storageKey));
     setSummaryOpen(false);
     setAutoPlayKey(null);
-  }, [topicTitle]);
+  }, [topicTitle, storageKey]);
+
+  // Persist only from user actions (not an effect) so a key change can never save one topic's step under another.
+  const changeStep = useCallback(
+    (next: number) => {
+      setStepIdx(next);
+      // finished is sticky: once the last step has been reached it stays reached, even if you go back.
+      const finished =
+        next >= steps.length - 1 || Boolean(readStored<{ finished?: boolean }>(storageKey)?.finished);
+      writeStored(storageKey, { stepIdx: next, finished });
+      if (finished) onFinished?.();
+    },
+    [storageKey, steps.length, onFinished]
+  );
 
   const safeIdx = Math.min(stepIdx, Math.max(0, steps.length - 1));
   const isFinalStep = steps.length > 0 && safeIdx === steps.length - 1;
@@ -90,16 +116,27 @@ export function DeepDiveView({
   }, [deepDive.cheatSheet, deepDive.commonPitfalls, topicTitle]);
 
   const handleStepAudioEnded = useCallback(() => {
-    if (!autoNextVoice) return;
-    setStepIdx((prev) => {
-      if (prev < steps.length - 1) {
-        const nextIdx = prev + 1;
-        setAutoPlayKey(`${topicTitle}::step-${nextIdx}::${Date.now()}`);
-        return nextIdx;
+    if (!autoNextVoice || safeIdx >= steps.length - 1) return;
+    const nextIdx = safeIdx + 1;
+    setAutoPlayKey(`${topicTitle}::step-${nextIdx}::${Date.now()}`);
+    changeStep(nextIdx);
+  }, [autoNextVoice, safeIdx, steps.length, topicTitle, changeStep]);
+
+  // Desktop shortcut: ←/→ move between steps (never while typing).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return;
+      if (e.key === 'ArrowRight' && safeIdx < steps.length - 1) {
+        setAutoPlayKey(null);
+        changeStep(safeIdx + 1);
+      } else if (e.key === 'ArrowLeft' && safeIdx > 0) {
+        setAutoPlayKey(null);
+        changeStep(safeIdx - 1);
       }
-      return prev;
-    });
-  }, [autoNextVoice, steps.length, topicTitle]);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [safeIdx, steps.length, changeStep]);
 
   if (!current) return null;
 
@@ -140,7 +177,7 @@ export function DeepDiveView({
               type="button"
               onClick={() => {
                 setAutoPlayKey(null);
-                setStepIdx(idx);
+                changeStep(idx);
               }}
               title={s.title}
               className={`min-w-[54px] flex-1 rounded-xl border-2 border-[#111] px-2.5 py-2 font-mono text-xs font-extrabold cursor-pointer transition ${
@@ -162,7 +199,7 @@ export function DeepDiveView({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             <span className="font-mono text-xs font-bold uppercase text-[#555]">
-              {topicTitle} · Part 0{current.stepNumber} of 0{steps.length}
+              {ui.partOf(topicTitle, current.stepNumber, steps.length)}
             </span>
             <h2 className="mt-1 font-display text-2xl sm:text-3xl font-extrabold leading-tight">
               {current.title}
@@ -182,7 +219,7 @@ export function DeepDiveView({
         {/* Hands-Free Step Voice Narration Player */}
         <AudioSparkPlayer
           compact
-          title={`Listen to Step 0${current.stepNumber}`}
+          title={ui.listenToStep(current.stepNumber)}
           script={stepAudioScript}
           languageCode={language}
           translating={translating}
@@ -192,13 +229,13 @@ export function DeepDiveView({
             <button
               type="button"
               onClick={() => setAutoNextVoice((v) => !v)}
-              title="Automatically advance and narrate the next step when this step ends"
+              title={ui.autoNextHint}
               className={`inline-flex items-center gap-1 rounded-full border-2 border-[#111] px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase cursor-pointer transition ${
                 autoNextVoice ? 'bg-[#FFE866]' : 'bg-white hover:bg-[#FFFDF5]'
               }`}
             >
               <Repeat className="h-3 w-3" />
-              Auto-Next {autoNextVoice ? 'ON' : 'OFF'}
+              {ui.autoNext(autoNextVoice)}
             </button>
           }
         />
@@ -229,7 +266,7 @@ export function DeepDiveView({
             disabled={safeIdx === 0}
             onClick={() => {
               setAutoPlayKey(null);
-              setStepIdx((i) => Math.max(0, i - 1));
+              changeStep(Math.max(0, safeIdx - 1));
             }}
           >
             <ArrowLeft className="h-4 w-4" />
@@ -241,7 +278,7 @@ export function DeepDiveView({
               variant="ink"
               onClick={() => {
                 setAutoPlayKey(null);
-                setStepIdx((i) => Math.min(steps.length - 1, i + 1));
+                changeStep(Math.min(steps.length - 1, safeIdx + 1));
               }}
               className="flex-1 sm:flex-none sm:px-6"
             >
@@ -274,7 +311,7 @@ export function DeepDiveView({
               {ui.commonPitfalls} & {ui.quickCheatSheet}
             </span>
             <span className="font-mono text-[10px] font-bold uppercase text-[#555]">
-              ({deepDive.commonPitfalls.length + deepDive.cheatSheet.length} key points)
+              {ui.keyPoints(deepDive.commonPitfalls.length + deepDive.cheatSheet.length)}
             </span>
           </div>
           <ChevronDown
@@ -286,7 +323,7 @@ export function DeepDiveView({
           <div className="border-t-2 border-[#111] bg-[#FFFDF5] p-4 space-y-4">
             <AudioSparkPlayer
               compact
-              title="Listen to Pitfalls & Cheat-Sheet"
+              title={ui.listenToSummary}
               script={summaryAudioScript}
               languageCode={language}
               translating={translating}

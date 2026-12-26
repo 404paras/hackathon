@@ -17,17 +17,21 @@ import { LoadingBlock } from '../../components/ui/LoadingBlock';
 import { QUICK_TOPIC_SUGGESTIONS } from '../../config/constants';
 import { getUi } from '../../config/i18n';
 import { useApp } from '../../context/AppContext';
+import type { StudioTab } from '../../hooks/useAppRouter';
 import { useDashboardTranslation } from '../../hooks/useTopicTranslation';
 import { useVoiceRecorder } from '../../hooks/useVoiceRecorder';
 import { authApi } from '../../services/api/authApi';
 import { sarvamApi } from '../../services/api/sarvamApi';
 import { topicApi } from '../../services/api/topicApi';
+import { lastTopicKey, readStored, type LastTopic } from '../../utils/studyProgress';
 import { CollectionShelf } from './CollectionShelf';
 import { DailySparkCard } from './DailySparkCard';
 import { CurrentLearningPathCard } from './LearningPathView';
 
+const STUDIO_TABS: readonly StudioTab[] = ['brief', 'deepDive', 'arcade', 'quiz'];
+
 interface HomeHubPageProps {
-  onOpenTopic: (topicTitle: string) => void;
+  onOpenTopic: (topicTitle: string, tab?: StudioTab) => void;
   onOpenExplorePaths: () => void;
   onOpenPathDetail: (pathId: string) => void;
 }
@@ -88,6 +92,24 @@ export function HomeHubPage({
   }
 
   const allPaths = displayDashboard.learningPaths ?? [displayDashboard.learningPath];
+
+  // "Continue where you left off": last-opened topic, unless it's already mastered.
+  const last = readStored<LastTopic>(lastTopicKey(user.id));
+  const resume =
+    last &&
+    typeof last.title === 'string' &&
+    STUDIO_TABS.includes(last.tab) &&
+    !dashboard.progress.some((p) => p.topicSlug === last.slug && p.status === 'mastered')
+      ? last
+      : null;
+  const resumeTabLabel = resume
+    ? {
+        brief: ui.tabBrief,
+        deepDive: ui.tabDeepDive,
+        arcade: ui.tabArcade,
+        quiz: ui.tabQuiz,
+      }[resume.tab]
+    : '';
   const activePathId = displayDashboard.activeLearningPathId ?? displayDashboard.learningPath.id;
   const exploreTracks = allPaths
     .filter((t) => t.id !== activePathId)
@@ -206,6 +228,25 @@ export function HomeHubPage({
         {voice.error && <p className="text-xs font-bold text-[#B91C1C]">{voice.error}</p>}
       </div>
 
+      {/* 1b. Resume the last unfinished topic exactly where you left it */}
+      {resume && (
+        <button
+          type="button"
+          onClick={() => onOpenTopic(resume.title, resume.tab)}
+          className="flex w-full items-center justify-between gap-3 rounded-2xl border-[2.5px] border-[#111] bg-[#A7F3D0] px-4 py-3 text-left shadow-[4px_4px_0_#111] cursor-pointer transition hover:bg-[#FFE866]"
+        >
+          <span className="min-w-0">
+            <span className="block font-mono text-[11px] font-extrabold uppercase text-[#047857]">
+              ↺ {ui.continueWhereLeftOff}
+            </span>
+            <span className="block truncate font-display text-base font-extrabold">
+              {resume.title} · {resumeTabLabel}
+            </span>
+          </span>
+          <ArrowRight className="h-4 w-4 shrink-0" />
+        </button>
+      )}
+
       {/* 2. Today's Daily Spark — Strictly Powers the Daily Learning Streak */}
       <DailySparkCard
         spark={displayDashboard.dailySpark}
@@ -231,10 +272,10 @@ export function HomeHubPage({
               <div>
                 <div className="flex items-center gap-2">
                   <Compass className="h-4 w-4 text-[#FF6B4A]" />
-                  <h2 className="font-display text-xl font-extrabold">Explore Learning Paths</h2>
+                  <h2 className="font-display text-xl font-extrabold">{ui.exploreLearningPaths}</h2>
                 </div>
                 <p className="text-xs text-[#555] mt-0.5">
-                  Browse all tailored tracks or generate brand-new paths on the Explore page.
+                  {ui.exploreLearningPathsDesc}
                 </p>
               </div>
 
@@ -245,7 +286,7 @@ export function HomeHubPage({
                 className="!py-2 !px-3.5 text-xs shrink-0"
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                Explore All Paths
+                {ui.exploreAllPaths}
                 <ArrowRight className="h-3.5 w-3.5" />
               </ArcadeButton>
             </div>
@@ -264,10 +305,10 @@ export function HomeHubPage({
                         }`}
                       >
                         {track.recommended && <Star className="h-2.5 w-2.5 fill-current" />}
-                        {track.recommended ? 'Recommended' : track.focusTag}
+                        {track.recommended ? ui.recommended : track.focusTag}
                       </span>
                       <span className="font-mono text-[10px] font-bold text-[#555]">
-                        {track.totalCount} modules
+                        {ui.modulesCount(track.totalCount)}
                       </span>
                     </div>
 
@@ -285,7 +326,7 @@ export function HomeHubPage({
                     className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border-2 border-[#111] bg-white py-2 font-display text-xs font-extrabold text-[#111] shadow-[2px_2px_0_#111] hover:bg-[#FFE866] cursor-pointer transition"
                   >
                     <Eye className="h-3.5 w-3.5" />
-                    Check What&apos;s Inside
+                    {ui.checkWhatsInside}
                     <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 </div>

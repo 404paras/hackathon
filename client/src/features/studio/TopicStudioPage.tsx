@@ -1,17 +1,12 @@
-import {
-  ArrowLeft,
-  BookOpen,
-  CheckSquare,
-  Gamepad2,
-  MessageCircleQuestion,
-  Sparkles,
-} from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { ArrowLeft, Check, MessageCircleQuestion } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArcadeButton } from '../../components/ui/ArcadeButton';
+import { ErrorBlock } from '../../components/ui/ErrorBlock';
 import { LoadingBlock } from '../../components/ui/LoadingBlock';
 import type { McqCountOption } from '../../config/constants';
 import { getUi } from '../../config/i18n';
 import { useApp } from '../../context/AppContext';
+import type { StudioTab } from '../../hooks/useAppRouter';
 import {
   useBriefTranslation,
   useDeepDiveTranslation,
@@ -28,6 +23,15 @@ import type {
   UserProgress,
   VoiceGradeResult,
 } from '../../types';
+import {
+  clearStored,
+  lastTopicKey,
+  quizAnswersKey,
+  readStored,
+  studyKey,
+  writeStored,
+  type LastTopic,
+} from '../../utils/studyProgress';
 import { ArcadeFloorView } from './arcade/ArcadeFloorView';
 import { DeepDiveView } from './DeepDiveView';
 import { MasteryQuizView } from './MasteryQuizView';
@@ -35,10 +39,13 @@ import { MasteryStampModal } from './MasteryStampModal';
 import { TutorDrawer } from './TutorDrawer';
 import { VisualBriefView } from './VisualBriefView';
 
-type StudioTab = 'brief' | 'deepDive' | 'arcade' | 'quiz';
+const errMsg = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
 
 interface TopicStudioPageProps {
   topicTitle: string;
+  /** Active studio tab — owned by the URL (`?tab=`) so refresh / share / Back keep your place. */
+  tab: StudioTab;
+  onChangeTab: (tab: StudioTab) => void;
   onBackHome: () => void;
   onOpenTopic: (title: string) => void;
 }
@@ -50,10 +57,16 @@ interface TopicStudioPageProps {
  * 3) Mastery Quiz (MCQs + Voice Feynman Teach-Back)
  * 4) Inline "Wait, why?" Tutor Drawer
  */
-export function TopicStudioPage({ topicTitle, onBackHome, onOpenTopic }: TopicStudioPageProps) {
+export function TopicStudioPage({
+  topicTitle,
+  tab,
+  onChangeTab,
+  onBackHome,
+  onOpenTopic,
+}: TopicStudioPageProps) {
   const { user, defaultMcqCount, refreshDashboard, setSessionUser, showToast } = useApp();
 
-  const [tab, setTab] = useState<StudioTab>('brief');
+  const setTab = onChangeTab;
   const [style, setStyle] = useState<LearningStyle>('practical');
   const [quizCount, setQuizCount] = useState<McqCountOption>(defaultMcqCount);
   const [seenQuizScenarios, setSeenQuizScenarios] = useState<string[]>([]);
@@ -69,6 +82,21 @@ export function TopicStudioPage({ topicTitle, onBackHome, onOpenTopic }: TopicSt
   const [retryingQuiz, setRetryingQuiz] = useState(false);
   const [submittingQuiz, setSubmittingQuiz] = useState(false);
 
+  const [briefError, setBriefError] = useState<string | null>(null);
+  const [deepDiveError, setDeepDiveError] = useState<string | null>(null);
+  const [quizError, setQuizError] = useState<string | null>(null);
+
+  // `reqKey` = topic+style on screen: async results for any other key are dropped (slow response
+  // from a previous topic must not overwrite the current one). The two refs de-duplicate requests
+  // so opening a tab mid-prefetch reuses the in-flight call instead of firing a second AI call.
+  const reqKey = useRef('');
+  const deepDiveReq = useRef<Promise<void> | null>(null);
+  const quizReq = useRef<{ count: McqCountOption; promise: Promise<void> } | null>(null);
+  const quizWanted = useRef<McqCountOption>(defaultMcqCount);
+
+  // Study stage is done once the learner reaches the last Deep Dive step (persisted by DeepDiveView).
+  const [studyDone, setStudyDone] = useState(false);
+
   const [tutorOpen, setTutorOpen] = useState(false);
   const [tutorPrefill, setTutorPrefill] = useState<string | undefined>(undefined);
 
@@ -76,34 +104,133 @@ export function TopicStudioPage({ topicTitle, onBackHome, onOpenTopic }: TopicSt
   const [stampOpen, setStampOpen] = useState(false);
 
   const userId = user?.id;
+  // Base key for this learner's saved progress on the topic currently on screen.
+  const studyBase = userId && topic ? studyKey(userId, topic.slug, topic.style) : null;
+
+  // Remember the last-opened unfinished topic + tab for the Home "Continue" chip.
+  useEffect(() => {
+    if (!userId || !topic || loadingBrief) return;
+    const last: LastTopic = { title: topic.title, slug: topic.slug, tab };
+    writeStored(lastTopicKey(userId), last);
+  }, [userId, topic, loadingBrief, tab]);
+
+  const loadDeepDive = useCallback((): Promise<void> => {
+    if (!userId) return Promise.resolve();
+    if (deepDiveReq.current) return deepDiveReq.current;
+    const key = reqKey.current;
+    const promise = (async () => {
+      setLoadingDeepDive(true);
+      setDeepDiveError(null);
+      try {
+        const { deepDive: fetched } = await topicApi.getDeepDive({ userId, topicTitle, style });
+        if (reqKey.current === key) setDeepDive(fetched);
+      } catch (err) {
+        if (reqKey.current === key) setDeepDiveError(errMsg(err, 'Could not load Full Deep Dive'));
+      } finally {
+        if (reqKey.current === key) {
+          setLoadingDeepDive(false);
+          deepDiveReq.current = null;
+        }
+      }
+    })();
+    deepDiveReq.current = promise;
+    return promise;
+  }, [userId, topicTitle, style]);
+
+  const fetchQuiz = useCallback(
+    (opts: { count: McqCountOption; forceFresh?: boolean; exclude?: string[] }): Promise<void> => {
+      if (!userId) return Promise.resolve();
+      const isFreshRetry = Boolean(opts.forceFresh);
+      if (!isFreshRetry && quizReq.current?.count === opts.count) return quizReq.current.promise;
+      const key = reqKey.current;
+      quizWanted.current = opts.count;
+      const promise = (async () => {
+        if (isFreshRetry) {
+          setRetryingQuiz(true);
+        } else {
+          setLoadingQuiz(true);
+          setQuizError(null);
+        }
+        try {
+          const { quiz: fetched } = await topicApi.getQuiz({
+            userId,
+            topicTitle,
+            style,
+            questionCount: opts.count,
+            excludeQuestions: (opts.exclude ?? []).map((s) => s.slice(0, 600)),
+            forceFresh: isFreshRetry,
+          });
+          // Drop results for another topic/style, or for a quiz length the user has since changed.
+          if (reqKey.current !== key || quizWanted.current !== opts.count) return;
+          setQuiz(fetched);
+          setSeenQuizScenarios((prev) =>
+            Array.from(new Set([...prev, ...fetched.questions.map((q) => q.scenario)])).slice(-20)
+          );
+          if (isFreshRetry) {
+            showToast(`Loaded ${fetched.questions.length} brand-new scenario questions!`, 'success');
+          }
+        } catch (err) {
+          if (reqKey.current !== key) return;
+          // A failed fresh retry keeps the existing quiz on screen, so a toast is enough there.
+          if (isFreshRetry) {
+            showToast(errMsg(err, 'Could not generate Mastery Quiz'), 'error');
+          } else {
+            setQuizError(errMsg(err, 'Could not generate Mastery Quiz'));
+          }
+        } finally {
+          if (reqKey.current === key) {
+            setLoadingQuiz(false);
+            setRetryingQuiz(false);
+            if (!isFreshRetry && quizReq.current?.count === opts.count) quizReq.current = null;
+          }
+        }
+      })();
+      if (!isFreshRetry) quizReq.current = { count: opts.count, promise };
+      return promise;
+    },
+    [userId, topicTitle, style, showToast]
+  );
 
   const loadBrief = useCallback(
     async (targetTitle: string, targetStyle: LearningStyle) => {
       if (!userId) return;
+      const key = `${targetTitle}|${targetStyle}`;
       try {
         setLoadingBrief(true);
+        setBriefError(null);
         const { topic: fetched, progress: fetchedProgress } = await topicApi.getBrief({
           userId,
           topicTitle: targetTitle,
           style: targetStyle,
         });
+        if (reqKey.current !== key) return;
         setTopic(fetched);
         setTopicProgress(fetchedProgress ?? null);
         setDeepDive(fetched.deepDive ?? null);
-        if (fetched.quiz && fetched.quiz.questions.length === defaultMcqCount) {
+        setStudyDone(
+          Boolean(
+            readStored<{ finished?: boolean }>(studyKey(userId, fetched.slug, fetched.style))?.finished
+          )
+        );
+        const hasQuiz = Boolean(fetched.quiz && fetched.quiz.questions.length === defaultMcqCount);
+        if (fetched.quiz && hasQuiz) {
           setQuiz(fetched.quiz);
           setSeenQuizScenarios(fetched.quiz.questions.map((q) => q.scenario));
         } else {
           setQuiz(null);
           setSeenQuizScenarios([]);
         }
+        // Warm the next steps in the background so Study / Quiz open instantly. Failures stay
+        // silent here and surface (with Retry) only if the learner opens that tab.
+        if (!fetched.deepDive) void loadDeepDive();
+        if (!hasQuiz) void fetchQuiz({ count: defaultMcqCount });
       } catch (err) {
-        showToast(err instanceof Error ? err.message : 'Failed to load visual brief', 'error');
+        if (reqKey.current === key) setBriefError(errMsg(err, 'Failed to load visual brief'));
       } finally {
-        setLoadingBrief(false);
+        if (reqKey.current === key) setLoadingBrief(false);
       }
     },
-    [userId, defaultMcqCount, showToast]
+    [userId, defaultMcqCount, loadDeepDive, fetchQuiz]
   );
 
   useEffect(() => {
@@ -111,10 +238,19 @@ export function TopicStudioPage({ topicTitle, onBackHome, onOpenTopic }: TopicSt
   }, [defaultMcqCount]);
 
   useEffect(() => {
-    setTab('brief');
+    reqKey.current = `${topicTitle}|${style}`;
+    deepDiveReq.current = null;
+    quizReq.current = null;
     setDeepDive(null);
     setQuiz(null);
     setSeenQuizScenarios([]);
+    setStudyDone(false);
+    setLoadingDeepDive(false);
+    setLoadingQuiz(false);
+    setRetryingQuiz(false);
+    setBriefError(null);
+    setDeepDiveError(null);
+    setQuizError(null);
     setCompletionResult(null);
     setStampOpen(false);
     void loadBrief(topicTitle, style);
@@ -140,60 +276,11 @@ export function TopicStudioPage({ topicTitle, onBackHome, onOpenTopic }: TopicSt
     activeLang
   );
 
-  const openDeepDiveTab = async () => {
+  const openDeepDiveTab = () => {
     setTab('deepDive');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    if (deepDive || !user) return;
-
-    try {
-      setLoadingDeepDive(true);
-      const { deepDive: fetched } = await topicApi.getDeepDive({
-        userId: user.id,
-        topicTitle,
-        style,
-      });
-      setDeepDive(fetched);
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not load Full Deep Dive', 'error');
-    } finally {
-      setLoadingDeepDive(false);
-    }
-  };
-
-  const fetchQuiz = async (opts: {
-    count: McqCountOption;
-    forceFresh?: boolean;
-    exclude?: string[];
-  }) => {
-    if (!user) return;
-    const isFreshRetry = Boolean(opts.forceFresh);
-    try {
-      if (isFreshRetry) {
-        setRetryingQuiz(true);
-      } else {
-        setLoadingQuiz(true);
-      }
-      const { quiz: fetched } = await topicApi.getQuiz({
-        userId: user.id,
-        topicTitle,
-        style,
-        questionCount: opts.count,
-        excludeQuestions: (opts.exclude ?? []).map((s) => s.slice(0, 600)),
-        forceFresh: isFreshRetry,
-      });
-      setQuiz(fetched);
-      setSeenQuizScenarios((prev) =>
-        Array.from(new Set([...prev, ...fetched.questions.map((q) => q.scenario)])).slice(-20)
-      );
-      if (isFreshRetry) {
-        showToast(`Loaded ${fetched.questions.length} brand-new scenario questions!`, 'success');
-      }
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not generate Mastery Quiz', 'error');
-    } finally {
-      setLoadingQuiz(false);
-      setRetryingQuiz(false);
-    }
+    // No-op when prefetch already delivered it; reuses the in-flight request otherwise.
+    if (!deepDive) void loadDeepDive();
   };
 
   const openQuizTab = async () => {
@@ -213,6 +300,8 @@ export function TopicStudioPage({ topicTitle, onBackHome, onOpenTopic }: TopicSt
     const exclude = Array.from(
       new Set([...seenQuizScenarios, ...(quiz?.questions.map((q) => q.scenario) ?? [])])
     );
+    // The old question set is being replaced, so its saved answers can never apply again.
+    clearStored(quizAnswersKey(studyBase, quiz?.questions.map((q) => q.id) ?? []));
     await fetchQuiz({ count: quizCount, forceFresh: true, exclude });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -241,6 +330,7 @@ export function TopicStudioPage({ topicTitle, onBackHome, onOpenTopic }: TopicSt
         voiceFeedback: payload.voiceResult?.feedback ?? null,
       });
       setSessionUser(result.user);
+      clearStored(quizAnswersKey(studyBase, quiz?.questions.map((q) => q.id) ?? []));
       setTopicProgress(result.progress);
       setCompletionResult(result);
       setStampOpen(true);
@@ -253,6 +343,49 @@ export function TopicStudioPage({ topicTitle, onBackHome, onOpenTopic }: TopicSt
   };
 
   if (!user) return null;
+
+  const gamesCleared = topicProgress?.gamesPlayed?.length ?? 0;
+  const mastered = topicProgress?.status === 'mastered';
+  // Play is optional, so the Next hint walks Brief -> Study -> Prove.
+  const nextStage: StudioTab | null = mastered ? null : studyDone ? 'quiz' : 'deepDive';
+  const stages: {
+    id: StudioTab;
+    label: string;
+    done: boolean;
+    badge?: string;
+    activeBg: string;
+    onSelect: () => void;
+  }[] = [
+    {
+      id: 'brief',
+      label: ui.tabBrief,
+      done: Boolean(topic) && !loadingBrief,
+      activeBg: 'bg-[#FFE866]',
+      onSelect: () => setTab('brief'),
+    },
+    {
+      id: 'deepDive',
+      label: ui.tabDeepDive,
+      done: studyDone,
+      activeBg: 'bg-[#A7F3D0]',
+      onSelect: openDeepDiveTab,
+    },
+    {
+      id: 'arcade',
+      label: ui.tabArcade,
+      done: gamesCleared >= 5,
+      badge: gamesCleared > 0 && gamesCleared < 5 ? `${gamesCleared}/5` : undefined,
+      activeBg: 'bg-[#DDD6FE]',
+      onSelect: () => setTab('arcade'),
+    },
+    {
+      id: 'quiz',
+      label: ui.tabQuiz,
+      done: mastered,
+      activeBg: 'bg-[#FF6B4A]',
+      onSelect: () => void openQuizTab(),
+    },
+  ];
 
   return (
     <main className="mx-auto max-w-4xl px-3 py-5 sm:px-5 sm:py-8 space-y-5">
@@ -273,81 +406,62 @@ export function TopicStudioPage({ topicTitle, onBackHome, onOpenTopic }: TopicSt
         </ArcadeButton>
       </div>
 
-      {/* 4-Tab Studio Switcher (2x2 on phones <640px, 4-col on tablet/desktop) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-2xl border-[2.5px] border-[#111] bg-white p-1.5 shadow-[4px_4px_0_#111]">
-        <button
-          type="button"
-          onClick={() => setTab('brief')}
-          className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 font-display text-xs sm:text-sm font-extrabold cursor-pointer transition ${
-            tab === 'brief'
-              ? 'border-2 border-[#111] bg-[#FFE866] shadow-[2px_2px_0_#111]'
-              : 'hover:bg-[#FFFDF5]'
-          }`}
-        >
-          <Sparkles className="h-4 w-4 shrink-0" />
-          <span>{ui.tabBrief}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => void openDeepDiveTab()}
-          className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 font-display text-xs sm:text-sm font-extrabold cursor-pointer transition ${
-            tab === 'deepDive'
-              ? 'border-2 border-[#111] bg-[#A7F3D0] shadow-[2px_2px_0_#111]'
-              : 'hover:bg-[#FFFDF5]'
-          }`}
-        >
-          <BookOpen className="h-4 w-4 shrink-0" />
-          <span>{ui.tabDeepDive}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setTab('arcade');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 font-display text-xs sm:text-sm font-extrabold cursor-pointer transition ${
-            tab === 'arcade'
-              ? 'border-2 border-[#111] bg-[#DDD6FE] shadow-[2px_2px_0_#111]'
-              : 'hover:bg-[#FFFDF5]'
-          }`}
-        >
-          <Gamepad2 className="h-4 w-4 shrink-0" />
-          <span>{ui.tabArcade}</span>
-          {(topicProgress?.gamesPlayed?.length ?? 0) > 0 && (
-            <span className="rounded border border-[#111] bg-white px-1 font-mono text-[10px]">
-              {topicProgress?.gamesPlayed?.length}/5
-            </span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => void openQuizTab()}
-          className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 font-display text-xs sm:text-sm font-extrabold cursor-pointer transition ${
-            tab === 'quiz'
-              ? 'border-2 border-[#111] bg-[#FF6B4A] shadow-[2px_2px_0_#111]'
-              : 'hover:bg-[#FFFDF5]'
-          }`}
-        >
-          <CheckSquare className="h-4 w-4 shrink-0" />
-          <span>{ui.tabQuiz}</span>
-          {topicProgress?.status === 'mastered' && (
-            <span className="rounded border border-[#047857] bg-[#A7F3D0] px-1 font-mono text-[10px] text-[#047857]">
-              ✓
-            </span>
-          )}
-        </button>
-      </div>
+      {/* Journey bar: numbered stages with completion marks + a Next hint (2x2 on phones, 4-col from sm) */}
+      <nav
+        aria-label={ui.journeyLabel}
+        className="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-2xl border-[2.5px] border-[#111] bg-white p-1.5 shadow-[4px_4px_0_#111]"
+      >
+        {stages.map((stage, idx) => {
+          const active = tab === stage.id;
+          return (
+            <button
+              key={stage.id}
+              type="button"
+              onClick={stage.onSelect}
+              aria-current={active ? 'step' : undefined}
+              className={`relative flex items-center justify-center gap-1.5 rounded-xl py-2.5 font-display text-xs sm:text-sm font-extrabold cursor-pointer transition ${
+                active
+                  ? `border-2 border-[#111] shadow-[2px_2px_0_#111] ${stage.activeBg}`
+                  : 'hover:bg-[#FFFDF5]'
+              }`}
+            >
+              <span
+                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#111] font-mono text-[11px] ${
+                  stage.done ? 'bg-[#A7F3D0] text-[#047857]' : 'bg-white'
+                }`}
+              >
+                {stage.done ? <Check className="h-3 w-3" strokeWidth={3} /> : idx + 1}
+              </span>
+              <span>{stage.label}</span>
+              {stage.badge && (
+                <span className="rounded border border-[#111] bg-white px-1 font-mono text-[10px]">
+                  {stage.badge}
+                </span>
+              )}
+              {nextStage === stage.id && !active && (
+                <span className="absolute -top-2 right-1.5 animate-pulse rounded-md border-[1.5px] border-[#111] bg-[#FFE866] px-1 font-mono text-[10px] font-extrabold uppercase">
+                  {ui.nextHint}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
 
       {/* Active Tab Content */}
       {tab === 'brief' && (
         <>
-          {loadingBrief || !displayBrief ? (
+          {briefError && !loadingBrief ? (
+            <ErrorBlock
+              retryLabel={ui.tryAgain}
+              title={ui.errBriefTitle}
+              message={briefError}
+              onRetry={() => void loadBrief(topicTitle, style)}
+            />
+          ) : loadingBrief || !displayBrief ? (
             <LoadingBlock
-              title={`Crafting 60s Brief for “${topicTitle}”...`}
-              subtitle="Sarvam 105B is building an intuitive analogy, interactive diagram, and audio script."
+              title={ui.loadingBriefTitle(topicTitle)}
+              subtitle={ui.loadingBriefSub}
             />
           ) : (
             <VisualBriefView
@@ -373,10 +487,17 @@ export function TopicStudioPage({ topicTitle, onBackHome, onOpenTopic }: TopicSt
 
       {tab === 'arcade' && (
         <>
-          {loadingBrief || !topic ? (
+          {briefError && !loadingBrief ? (
+            <ErrorBlock
+              retryLabel={ui.tryAgain}
+              title={ui.errArcadeTitle}
+              message={briefError}
+              onRetry={() => void loadBrief(topicTitle, style)}
+            />
+          ) : loadingBrief || !topic ? (
             <LoadingBlock
-              title="Loading BrainArcade Floor..."
-              subtitle="Warming up the 5 playable cabinets."
+              title={ui.loadingArcadeTitle}
+              subtitle={ui.loadingArcadeSub}
             />
           ) : (
             <ArcadeFloorView
@@ -395,13 +516,29 @@ export function TopicStudioPage({ topicTitle, onBackHome, onOpenTopic }: TopicSt
 
       {tab === 'deepDive' && (
         <>
-          {loadingDeepDive || !displayDeepDive ? (
+          {briefError && !loadingBrief ? (
+            <ErrorBlock
+              retryLabel={ui.tryAgain}
+              title={ui.errTopicTitle}
+              message={briefError}
+              onRetry={() => void loadBrief(topicTitle, style)}
+            />
+          ) : deepDiveError && !loadingDeepDive ? (
+            <ErrorBlock
+              retryLabel={ui.tryAgain}
+              title={ui.errDeepDiveTitle}
+              message={deepDiveError}
+              onRetry={() => void loadDeepDive()}
+            />
+          ) : loadingDeepDive || !displayDeepDive ? (
             <LoadingBlock
-              title={`Building Full Deep Dive...`}
-              subtitle="Crafting a tailored step-by-step walkthrough with worked examples, pitfalls, and a revision cheat-sheet."
+              title={ui.loadingDeepDiveTitle}
+              subtitle={ui.loadingDeepDiveSub}
             />
           ) : (
             <DeepDiveView
+              storageKey={studyBase}
+              onFinished={() => setStudyDone(true)}
               topicTitle={displayTitle}
               deepDive={displayDeepDive}
               language={activeLang}
@@ -415,13 +552,30 @@ export function TopicStudioPage({ topicTitle, onBackHome, onOpenTopic }: TopicSt
 
       {tab === 'quiz' && (
         <>
-          {loadingQuiz || !displayQuiz ? (
+          {briefError && !loadingBrief ? (
+            <ErrorBlock
+              retryLabel={ui.tryAgain}
+              title={ui.errTopicTitle}
+              message={briefError}
+              onRetry={() => void loadBrief(topicTitle, style)}
+            />
+          ) : quizError && !loadingQuiz && !displayQuiz ? (
+            <ErrorBlock
+              retryLabel={ui.tryAgain}
+              title={ui.errQuizTitle}
+              message={quizError}
+              onRetry={() => void fetchQuiz({ count: quizCount })}
+            />
+          ) : loadingQuiz || !displayQuiz ? (
             <LoadingBlock
-              title={`Generating ${quizCount}-Question Mastery Quiz...`}
-              subtitle={`Preparing ${quizCount} practical scenarios + your Voice Feynman teach-back prompt.`}
+              title={ui.loadingQuizTitle(quizCount)}
+              subtitle={ui.loadingQuizSub(quizCount)}
             />
           ) : (
             <MasteryQuizView
+              storageKey={studyBase}
+              onAskTutor={handleOpenTutor}
+              onReviewDeepDive={openDeepDiveTab}
               topicTitle={displayTitle}
               quiz={displayQuiz}
               selectedCount={quizCount}

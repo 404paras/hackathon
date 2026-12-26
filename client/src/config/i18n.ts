@@ -1,4 +1,5 @@
 import type { SupportedLang } from '../types';
+import { EXTRAS_EN, EXTRA_OVERRIDES, type UiExtras } from './i18nExtras';
 
 export interface UiStrings {
   // Navbar
@@ -1044,6 +1045,22 @@ export const UI_STRINGS: Record<SupportedLang, UiStrings> = {
   'kn-IN': KN,
 };
 
-export function getUi(lang: SupportedLang | undefined): UiStrings {
-  return UI_STRINGS[lang || 'en-IN'] ?? EN;
+/** Full UI string set: strict per-language strings + English-fallback extras (see `i18nExtras.ts`). */
+export type Ui = UiStrings & UiExtras;
+
+// Compile-time guard: an extras key that also exists in UiStrings would silently override its
+// translations with English. If this line errors, rename the new extras key.
+const _noKeyClash: Extract<keyof UiStrings, keyof UiExtras> extends never ? true : never = true;
+void _noKeyClash;
+
+const uiCache = new Map<SupportedLang, Ui>();
+
+export function getUi(lang: SupportedLang | undefined): Ui {
+  const key = lang || 'en-IN';
+  let ui = uiCache.get(key);
+  if (!ui) {
+    ui = { ...(UI_STRINGS[key] ?? EN), ...EXTRAS_EN, ...EXTRA_OVERRIDES[key] };
+    uiCache.set(key, ui);
+  }
+  return ui;
 }
