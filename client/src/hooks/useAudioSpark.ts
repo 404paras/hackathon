@@ -12,6 +12,14 @@ export interface UseAudioSparkOptions {
   autoPlayKey?: string | null;
 }
 
+/** Cut long scripts at the last sentence end before `max` so narration never stops mid-word. */
+function clipAtSentence(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const head = text.slice(0, max);
+  const end = Math.max(head.lastIndexOf('. '), head.lastIndexOf('? '), head.lastIndexOf('! '), head.lastIndexOf('। '));
+  return end > max * 0.5 ? head.slice(0, end + 1) : head;
+}
+
 /**
  * Reusable hook managing Sarvam Bulbul v4 Flash MP3 Audio synthesis & playback
  * with live 1x / 1.25x / 1.5x / 1.75x / 2x playback speed control.
@@ -30,6 +38,7 @@ export function useAudioSpark(
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const cacheRef = useRef<Map<string, string>>(new Map());
+  const loadingRef = useRef(false);
   const onEndedRef = useRef(options?.onEnded);
   const rateRef = useRef<AudioPlaybackRate>(rate);
 
@@ -64,7 +73,7 @@ export function useAudioSpark(
   }, []);
 
   const startPlayback = useCallback(async () => {
-    if (!trimmed) return;
+    if (!trimmed || loadingRef.current) return; // double-tap while synthesizing must not fire a 2nd request
     setError(null);
 
     if (audioRef.current) {
@@ -75,12 +84,13 @@ export function useAudioSpark(
     }
 
     try {
+      loadingRef.current = true;
       setLoading(true);
       let objectUrl = cacheRef.current.get(cacheKey);
 
       if (!objectUrl) {
         const { audioBase64, mimeType } = await sarvamApi.synthesizeAudio(
-          trimmed.slice(0, 2150),
+          clipAtSentence(trimmed, 2150),
           languageCode
         );
         const binary = atob(audioBase64);
@@ -111,6 +121,7 @@ export function useAudioSpark(
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Audio generation failed');
     } finally {
+      loadingRef.current = false;
       setLoading(false);
     }
   }, [cacheKey, languageCode, trimmed]);
@@ -133,6 +144,13 @@ export function useAudioSpark(
     }
     await startPlayback();
   }, [playing, startPlayback, trimmed]);
+
+  const seekTo = useCallback((sec: number) => {
+    const a = audioRef.current;
+    if (!a) return;
+    a.currentTime = Math.max(0, Math.min(sec, a.duration || sec));
+    setCurrentTime(a.currentTime);
+  }, []);
 
   const setPlaybackRate = useCallback((next: AudioPlaybackRate) => {
     setRate(next);
@@ -160,6 +178,7 @@ export function useAudioSpark(
     duration,
     error,
     togglePlay,
+    seekTo,
     toggleRate,
     setPlaybackRate,
   };

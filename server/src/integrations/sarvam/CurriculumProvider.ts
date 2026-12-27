@@ -16,6 +16,7 @@ import type {
   SupportedLang,
   TutorModelId,
 } from '../../types/domain.js';
+import { sanitizeDeepDive } from './deepDiveSanitizer.js';
 import { extractJson } from '../../utils/jsonExtractor.js';
 import { toSlug } from '../../utils/slug.js';
 import { sanitizeTopicGame, sanitizeZinePage } from './gameSanitizers.js';
@@ -29,26 +30,34 @@ import { getSarvamClient, mapSarvamError } from './sarvamClient.js';
  * and `sarvam-105b-conversations` for sub-second inline tutoring.
  */
 export class SarvamCurriculumProvider implements ICurriculumProvider {
-  private async requestJson<T>(userPrompt: string, context: string, maxTokens = 2000): Promise<T> {
+  private async requestJson<T>(
+    userPrompt: string,
+    context: string,
+    maxTokens = 2000,
+    timeoutSec?: number
+  ): Promise<T> {
     const client = getSarvamClient();
     const runOnce = async (
       model: typeof SARVAM_MODELS.CURRICULUM | typeof SARVAM_MODELS.CONVERSATIONS
     ): Promise<T> => {
-      const response = await client.chat.completionsV2({
-        model,
-        messages: [
-          {
-            role: 'system',
-            content:
-              'You are BrainArcade, an engaging, visual AI tutor. Output ONLY a single valid, complete JSON object with no markdown fences.',
-          },
-          { role: 'user', content: userPrompt },
-        ],
-        temperature: 0.45,
-        max_tokens: maxTokens,
-        response_format: { type: 'json_object' },
-        ...(model === SARVAM_MODELS.CURRICULUM ? { reasoning_effort: 'none' as const } : {}),
-      });
+      const response = await client.chat.completionsV2(
+        {
+          model,
+          messages: [
+            {
+              role: 'system',
+              content:
+                'You are BrainArcade, an engaging, visual AI tutor. Output ONLY a single valid, complete JSON object with no markdown fences.',
+            },
+            { role: 'user', content: userPrompt },
+          ],
+          temperature: 0.45,
+          max_tokens: maxTokens,
+          response_format: { type: 'json_object' },
+          ...(model === SARVAM_MODELS.CURRICULUM ? { reasoning_effort: 'none' as const } : {}),
+        },
+        timeoutSec ? { timeoutInSeconds: timeoutSec, maxRetries: 0 } : undefined
+      );
 
       const content = response.choices?.[0]?.message?.content ?? '';
       return extractJson<T>(content);
@@ -370,27 +379,14 @@ export class SarvamCurriculumProvider implements ICurriculumProvider {
     level: SkillLevel;
     style: LearningStyle;
   }): Promise<ITopicDeepDive> {
-    const raw = await this.requestJson<ITopicDeepDive>(
+    // ~2x the old output size: give the model more tokens and a longer single attempt (no retry storm).
+    const raw = await this.requestJson<unknown>(
       promptTemplates.topicDeepDive(params),
       'deep dive generation',
-      2600
+      5000,
+      80
     );
-
-    const steps = Array.isArray(raw.steps)
-      ? raw.steps.slice(0, 6).map((s, idx) => ({
-          stepNumber: idx + 1,
-          title: s.title || `Step ${idx + 1}`,
-          explanation: s.explanation || '',
-          example: s.example || '',
-          keyTakeaway: s.keyTakeaway || '',
-        }))
-      : [];
-
-    return {
-      steps,
-      commonPitfalls: Array.isArray(raw.commonPitfalls) ? raw.commonPitfalls.slice(0, 4) : [],
-      cheatSheet: Array.isArray(raw.cheatSheet) ? raw.cheatSheet.slice(0, 5) : [],
-    };
+    return sanitizeDeepDive(raw);
   }
 
   async generateTopicQuiz(params: {

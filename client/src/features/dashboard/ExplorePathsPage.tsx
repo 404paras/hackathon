@@ -13,6 +13,7 @@ import {
 import { ArcadeBadge } from '../../components/ui/ArcadeBadge';
 import { ArcadeButton } from '../../components/ui/ArcadeButton';
 import { ArcadeCard } from '../../components/ui/ArcadeCard';
+import { DashboardPending } from './DashboardPending';
 import { LoadingBlock } from '../../components/ui/LoadingBlock';
 import { QUICK_TOPIC_SUGGESTIONS } from '../../config/constants';
 import { useApp } from '../../context/AppContext';
@@ -41,14 +42,7 @@ export function ExplorePathsPage({
   );
 
   if (!user || !dashboard || !displayDashboard) {
-    return (
-      <main className="mx-auto max-w-6xl px-3 py-8 sm:px-5">
-        <LoadingBlock
-          title="Loading Learning Paths..."
-          subtitle="Preparing your personalized study tracks."
-        />
-      </main>
-    );
+    return <DashboardPending title="Loading Learning Paths..." subtitle="Preparing your personalized study tracks." />;
   }
 
   const allPaths = displayDashboard.learningPaths ?? [displayDashboard.learningPath];
@@ -96,7 +90,11 @@ export function ExplorePathsPage({
               type="button"
               variant="coral"
               disabled={regeneratingPaths}
-              onClick={() => void regenerateLearningPaths()}
+              onClick={() => {
+                if (window.confirm('Replace your current learning paths with freshly generated ones?')) {
+                  void regenerateLearningPaths();
+                }
+              }}
               className="text-xs sm:text-sm py-2.5 px-4"
             >
               {regeneratingPaths ? (

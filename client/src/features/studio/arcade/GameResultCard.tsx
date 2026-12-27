@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckCircle2, Trophy, XCircle, Zap } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, RotateCcw, Trophy, XCircle, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { ArcadeBadge } from '../../../components/ui/ArcadeBadge';
 import { ArcadeButton } from '../../../components/ui/ArcadeButton';
@@ -17,7 +17,9 @@ interface GameResultCardProps {
   scoreText: string;
   xpEarned: number;
   alreadyCleared: boolean;
+  saveFailed?: boolean;
   explanations: GameExplanation[];
+  onRetry: () => void;
   onPlayAnother: () => void;
   onOpenQuiz: () => void;
 }
@@ -33,7 +35,9 @@ export function GameResultCard({
   scoreText,
   xpEarned,
   alreadyCleared,
+  saveFailed,
   explanations,
+  onRetry,
   onPlayAnother,
   onOpenQuiz,
 }: GameResultCardProps) {
@@ -55,7 +59,9 @@ export function GameResultCard({
           <p className="mt-1 font-mono text-sm font-bold text-[#333]">{scoreText}</p>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2">
-          {xpEarned > 0 ? (
+          {saveFailed ? (
+            <ArcadeBadge tone="coral">Couldn’t save progress — XP not saved. Retry when you’re online.</ArcadeBadge>
+          ) : xpEarned > 0 ? (
             <ArcadeBadge tone="yellow">
               <Zap className="h-3.5 w-3.5 fill-[#FF6B4A]" />+{xpEarned} XP banked!
             </ArcadeBadge>
@@ -92,7 +98,11 @@ export function GameResultCard({
         </ArcadeCard>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <ArcadeButton variant="white" onClick={onRetry}>
+          <RotateCcw className="h-4 w-4" />
+          Retry this game
+        </ArcadeButton>
         <ArcadeButton variant="white" onClick={onPlayAnother}>
           <ArrowLeft className="h-4 w-4" />
           Play Another Cabinet

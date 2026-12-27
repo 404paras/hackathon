@@ -1,5 +1,6 @@
 import { LANGUAGE_CONFIG, SARVAM_MODELS } from '../../config/constants.js';
 import type { SupportedLang } from '../../types/domain.js';
+import { BoundedCache, mapLimit } from '../../utils/boundedCache.js';
 import { extractJson } from '../../utils/jsonExtractor.js';
 import type { ITranslationProvider } from './interfaces.js';
 import { getSarvamClient, mapSarvamError } from './sarvamClient.js';
@@ -13,6 +14,9 @@ import { getSarvamClient, mapSarvamError } from './sarvamClient.js';
  * - Uses `sarvam-105b` (`reasoning_effort: "none"`) whenever Hinglish is the source or target.
  */
 export class SarvamTranslationProvider implements ITranslationProvider {
+  // Per-string cache: briefs/deep dives repeat across learners and re-opens. Keyed by language pair + script style.
+  private readonly cache = new BoundedCache<string>(4000);
+
   async translateTexts(
     texts: string[],
     targetLang: SupportedLang,
@@ -44,22 +48,30 @@ export class SarvamTranslationProvider implements ITranslationProvider {
       const outputScript =
         purpose === 'audio' ? ('spoken-form-in-native' as const) : ('fully-native' as const);
 
-      const results = await Promise.all(
-        texts.map(async (text) => {
-          const trimmed = text.trim();
-          if (!trimmed) return text;
+      // Cap parallel calls so a long Deep Dive doesn't fire dozens of requests at once.
+      const results = await mapLimit(texts, 6, async (text) => {
+        const trimmed = text.trim();
+        if (!trimmed) return text;
 
-          const resp = await client.text.translate({
+        const key = `${sourceLang}>${targetLang}:${outputScript}:${trimmed}`;
+        const hit = this.cache.get(key);
+        if (hit) return hit;
+
+        const resp = await client.text.translate(
+          {
             input: trimmed.slice(0, 950),
             source_language_code: sourceLang as never,
             target_language_code: targetLang as never,
             model: SARVAM_MODELS.TRANSLATE,
             mode: 'classic-colloquial',
             ...(isNativeIndianTarget ? { output_script: outputScript } : {}),
-          });
-          return resp.translated_text || text;
-        })
-      );
+          },
+          { timeoutInSeconds: 15, maxRetries: 1 }
+        );
+        const translated = resp.translated_text || text;
+        if (resp.translated_text) this.cache.set(key, translated);
+        return translated;
+      });
       return results;
     } catch (err) {
       throw mapSarvamError(err, `Mayura translation (${sourceLang} -> ${targetLang})`);

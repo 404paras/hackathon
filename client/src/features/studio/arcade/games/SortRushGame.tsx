@@ -26,6 +26,7 @@ export function SortRushGame({ game, sfx, onFinish, onQuit }: ArcadeGameProps) {
   const [selectedItem, setSelectedItem] = useState<number | null>(null);
   const [placements, setPlacements] = useState<Record<number, PlacedItem>>({});
   const [finished, setFinished] = useState(false);
+  const [lastMiss, setLastMiss] = useState<{ term: string; bucket: string; explanation: string } | null>(null);
 
   const correctCount = useMemo(
     () => Object.values(placements).filter((p) => p.correct).length,
@@ -77,6 +78,11 @@ export function SortRushGame({ game, sfx, onFinish, onQuit }: ArcadeGameProps) {
     const next = { ...placements, [selectedItem]: { bucket: bucketName, correct: isCorrect } };
     setPlacements(next);
     setSelectedItem(null);
+    setLastMiss(
+      isCorrect
+        ? null
+        : { term: items[selectedItem].term, bucket: items[selectedItem].bucket, explanation: items[selectedItem].explanation }
+    );
 
     if (Object.keys(next).length === items.length) {
       window.setTimeout(() => finish(next, false), 550);
@@ -143,6 +149,13 @@ export function SortRushGame({ game, sfx, onFinish, onQuit }: ArcadeGameProps) {
           </p>
         )}
       </ArcadeCard>
+
+      {lastMiss && (
+        <div role="status" className="rounded-xl border-2 border-[#111] bg-[#FFE1D9] p-3 text-xs sm:text-sm font-bold">
+          Not quite: “{lastMiss.term}” belongs in <span className="underline">{lastMiss.bucket}</span>.
+          {lastMiss.explanation && <span className="font-medium text-[#333]"> {lastMiss.explanation}</span>}
+        </div>
+      )}
 
       {/* Buckets */}
       <div className={`grid gap-3 ${buckets.length === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-3'}`}>

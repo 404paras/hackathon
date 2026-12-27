@@ -26,8 +26,9 @@ export function getSarvamClient(): SarvamAIClient {
   if (userKey) {
     return new SarvamAIClient({
       apiSubscriptionKey: userKey,
-      timeoutInSeconds: 50,
-      maxRetries: 2,
+      // Long generations (Deep Dive) need headroom, but 50s x 3 attempts left learners waiting ~2.5 min.
+      timeoutInSeconds: 45,
+      maxRetries: 1,
     });
   }
 
@@ -42,8 +43,9 @@ export function getSarvamClient(): SarvamAIClient {
   if (!defaultClientInstance) {
     defaultClientInstance = new SarvamAIClient({
       apiSubscriptionKey: env.SARVAM_API_KEY,
-      timeoutInSeconds: 50,
-      maxRetries: 2,
+      // Long generations (Deep Dive) need headroom, but 50s x 3 attempts left learners waiting ~2.5 min.
+      timeoutInSeconds: 45,
+      maxRetries: 1,
     });
   }
   return defaultClientInstance;

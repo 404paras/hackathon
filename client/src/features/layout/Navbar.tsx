@@ -9,11 +9,12 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { BrandIcon } from '../../components/ui/BrandIcon';
 import { getUi } from '../../config/i18n';
 import { useApp, type SettingsTab } from '../../context/AppContext';
-import { ProfileModal } from './ProfileModal';
+
+const ProfileModal = lazy(() => import('./ProfileModal').then((m) => ({ default: m.ProfileModal })));
 
 interface NavbarProps {
   canGoBack: boolean;
@@ -36,6 +37,8 @@ export function Navbar({
 }: NavbarProps) {
   const { user, logout, aiUnavailableMessage, dismissAiUnavailable } = useApp();
   const [profileOpen, setProfileOpen] = useState(false);
+  // Mount the (lazy) modal only after first open so its chunk isn't fetched up front.
+  const [profileMounted, setProfileMounted] = useState(false);
   const ui = getUi(user?.preferredLang);
 
   const initials =
@@ -108,7 +111,10 @@ export function Navbar({
               {/* Profile & Shareable Card Button */}
               <button
                 type="button"
-                onClick={() => setProfileOpen(true)}
+                onClick={() => {
+                  setProfileMounted(true);
+                  setProfileOpen(true);
+                }}
                 title="View Profile, Stamps & Download Shareable Card"
                 aria-label="Learner Profile"
                 className="flex h-10 items-center gap-2 rounded-xl border-2 border-[#111111] bg-[#DDD6FE] px-2 sm:px-2.5 font-mono text-xs font-extrabold cursor-pointer shadow-[2px_2px_0_#111] hover:bg-[#FFE866] transition"
@@ -136,9 +142,9 @@ export function Navbar({
               {/* Sign Out */}
               <button
                 type="button"
-                onClick={logout}
-                title="Switch Profile / Sign Out"
-                aria-label="Switch Profile"
+                onClick={() => window.confirm('Sign out of BrainArcade?') && logout()}
+                title="Sign out"
+                aria-label="Sign out"
                 className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#111111] bg-white cursor-pointer shadow-[2px_2px_0_#111] hover:bg-[#FFE866]"
               >
                 <LogOut className="h-4 w-4" />
@@ -183,11 +189,15 @@ export function Navbar({
         )}
       </header>
 
-      <ProfileModal
-        open={profileOpen}
-        onClose={() => setProfileOpen(false)}
-        onOpenPreferences={() => onOpenSettings('track')}
-      />
+      {profileMounted && (
+        <Suspense fallback={null}>
+          <ProfileModal
+            open={profileOpen}
+            onClose={() => setProfileOpen(false)}
+            onOpenPreferences={() => onOpenSettings('track')}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

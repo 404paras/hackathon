@@ -1,3 +1,5 @@
+import { MotionConfig } from 'framer-motion';
+import { lazy, Suspense } from 'react';
 import { LoadingBlock } from './components/ui/LoadingBlock';
 import { AppProvider, useApp } from './context/AppContext';
 import { ExplorePathsPage } from './features/dashboard/ExplorePathsPage';
@@ -5,9 +7,15 @@ import { HomeHubPage } from './features/dashboard/HomeHubPage';
 import { LearningPathDetailPage } from './features/dashboard/LearningPathDetailPage';
 import { Navbar } from './features/layout/Navbar';
 import { OnboardingPage } from './features/onboarding/OnboardingPage';
-import { SettingsPage } from './features/settings/SettingsPage';
-import { TopicStudioPage } from './features/studio/TopicStudioPage';
 import { useAppRouter } from './hooks/useAppRouter';
+
+// Studio and Settings are the heaviest screens and aren't needed for the first paint.
+const TopicStudioPage = lazy(() =>
+  import('./features/studio/TopicStudioPage').then((m) => ({ default: m.TopicStudioPage }))
+);
+const SettingsPage = lazy(() =>
+  import('./features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+);
 
 function BrainArcadeShell() {
   const { user, hydrating } = useApp();
@@ -46,8 +54,15 @@ function BrainArcadeShell() {
       />
 
       <div className="flex-1">
+        <Suspense
+          fallback={
+            <main className="mx-auto max-w-4xl px-3 py-8 sm:px-5">
+              <LoadingBlock title="Loading..." subtitle="Getting this screen ready." />
+            </main>
+          }
+        >
         {!user ? (
-          <OnboardingPage onComplete={() => goHome(true)} />
+          <OnboardingPage onComplete={(topic) => (topic ? goTopic(topic) : route.name === 'home' ? goHome(true) : undefined)} />
         ) : route.name === 'topic' ? (
           <TopicStudioPage
             topicTitle={route.topicTitle}
@@ -61,6 +76,7 @@ function BrainArcadeShell() {
             pathId={route.pathId}
             onStartTopic={goTopic}
             onOpenSettings={() => goSettings('track')}
+            onExplorePaths={goExplorePaths}
           />
         ) : route.name === 'explorePaths' ? (
           <ExplorePathsPage
@@ -80,6 +96,7 @@ function BrainArcadeShell() {
             onOpenPathDetail={goPathDetail}
           />
         )}
+        </Suspense>
       </div>
 
       <footer className="mt-10 border-t-2 border-[#111]/15 py-5 text-center font-mono text-[11px] font-bold text-[#555]">
@@ -91,8 +108,10 @@ function BrainArcadeShell() {
 
 export default function App() {
   return (
-    <AppProvider>
-      <BrainArcadeShell />
-    </AppProvider>
+    <MotionConfig reducedMotion="user">
+      <AppProvider>
+        <BrainArcadeShell />
+      </AppProvider>
+    </MotionConfig>
   );
 }

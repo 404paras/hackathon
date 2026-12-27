@@ -1,4 +1,4 @@
-import { CheckCircle2, Loader2, Mic, Sparkles, Square } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Loader2, Mic, Sparkles, Square } from 'lucide-react';
 import { useState } from 'react';
 import { ArcadeBadge } from '../../components/ui/ArcadeBadge';
 import { ArcadeButton } from '../../components/ui/ArcadeButton';
@@ -117,7 +117,11 @@ export function VoiceFeynmanCard({
         <div className="rounded-xl border-2 border-[#111] bg-white p-4 space-y-3 shadow-[3px_3px_0_#111]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="inline-flex items-center gap-1.5 font-display text-base font-extrabold">
-              <CheckCircle2 className="h-5 w-5 text-[#047857]" />
+              {result.score >= GAMIFICATION_RULES.MIN_VOICE_SCORE_TO_PASS ? (
+                <CheckCircle2 className="h-5 w-5 text-[#047857]" />
+              ) : (
+                <AlertTriangle className="h-5 w-5 text-[#B45309]" />
+              )}
               {ui.conceptualScore}: {result.score} / 10
             </div>
             <ArcadeBadge tone="mint">
@@ -135,6 +139,11 @@ export function VoiceFeynmanCard({
           </div>
 
           <p className="text-sm text-[#111] leading-relaxed">{result.feedback}</p>
+          {result.score < GAMIFICATION_RULES.MIN_VOICE_SCORE_TO_PASS && (
+            <p className="rounded-lg border-2 border-[#111] bg-[#FDE68A] px-3 py-2 text-xs font-bold">
+              {ui.vfTryAgain(result.missingPoint)}
+            </p>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
             <div className="rounded-lg border-2 border-[#111] bg-[#A7F3D0]/60 p-2.5">

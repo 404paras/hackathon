@@ -128,20 +128,37 @@ export interface ITopicBrief {
   relatedTopics: string[];
 }
 
-/** Single interactive step in the 4-Step Full Deep Dive. */
+/** Single interactive step in the Full Deep Dive. v2 fields are optional so v1 data still renders. */
 export interface IDeepDiveStep {
   stepNumber: number;
   title: string;
   explanation: string;
   example: string;
   keyTakeaway: string;
+  /** Ordered sub-steps with concrete values the learner can follow by hand. */
+  workedExample?: { label: string; detail: string }[];
+  /** Only for code-like topics. Never translated. */
+  code?: { language: string; snippet: string };
+  /** Unscored self-check shown before moving on. */
+  checkpoint?: { question: string; options: string[]; correctIndex: number; explanation: string };
 }
 
 /** Full Deep Dive learning payload. */
 export interface ITopicDeepDive {
+  version?: number;
+  primer?: {
+    whyItMatters: string;
+    prerequisites: { term: string; meaning: string }[];
+    objectives: string[];
+  };
   steps: IDeepDiveStep[];
+  /** v1 field; v2 uses `misconceptions` but keeps a flat list for old renderers and audio. */
   commonPitfalls: string[];
+  misconceptions?: { myth: string; truth: string }[];
+  tradeoffs?: { useWhen: string[]; avoidWhen: string[] };
   cheatSheet: string[];
+  /** One-line prompt asking the learner to explain the topic in their own words. */
+  explainItBack?: string;
 }
 
 /** Adaptive scenario-based multiple choice question. */

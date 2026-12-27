@@ -15,6 +15,7 @@ import type {
   IZinePage,
   LearningStyle,
 } from '../types/domain.js';
+import { DEEP_DIVE_VERSION } from '../integrations/sarvam/deepDiveSanitizer.js';
 import { AppError } from '../utils/AppError.js';
 import { getTodayDateString } from '../utils/date.js';
 import { toSlug } from '../utils/slug.js';
@@ -172,17 +173,26 @@ export class TopicService {
 
     const slug = toSlug(params.topicTitle);
     const cached = await this.topicRepo.findByKey(slug, user.level, params.style);
-    if (cached?.deepDive && cached.deepDive.steps.length > 0) {
-      await this.markDeepDiveViewed(user.id, slug, cached.title);
-      return cached.deepDive;
+    const stale = cached?.deepDive && cached.deepDive.steps.length > 0 ? cached.deepDive : null;
+    if (stale && stale.version === DEEP_DIVE_VERSION) {
+      await this.markDeepDiveViewed(user.id, slug, cached!.title);
+      return stale;
     }
 
-    const deepDive = await this.curriculumAI.generateTopicDeepDive({
-      topicTitle: params.topicTitle,
-      fieldOfStudy: user.fieldOfStudy,
-      level: user.level,
-      style: params.style,
-    });
+    let deepDive: ITopicDeepDive;
+    try {
+      deepDive = await this.curriculumAI.generateTopicDeepDive({
+        topicTitle: params.topicTitle,
+        fieldOfStudy: user.fieldOfStudy,
+        level: user.level,
+        style: params.style,
+      });
+    } catch (err) {
+      // An older-format dive still teaches; don't lose it just because regeneration failed.
+      if (!stale) throw err;
+      await this.markDeepDiveViewed(user.id, slug, cached!.title);
+      return stale;
+    }
 
     await this.topicRepo.saveDeepDive(slug, user.level, params.style, deepDive);
     await this.markDeepDiveViewed(user.id, slug, params.topicTitle);
@@ -222,7 +232,8 @@ export class TopicService {
       excludeQuestions,
     });
 
-    if (!params.forceFresh && excludeQuestions.length === 0 && targetCount === 3) {
+    // ponytail: one quiz slot per topic — alternating question counts regenerates; per-count slots if that gets common.
+    if (!params.forceFresh && excludeQuestions.length === 0) {
       await this.topicRepo.saveQuiz(slug, user.level, params.style, quiz);
     }
     return quiz;

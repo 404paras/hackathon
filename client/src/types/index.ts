@@ -120,12 +120,28 @@ export interface DeepDiveStep {
   explanation: string;
   example: string;
   keyTakeaway: string;
+  /** v2: ordered sub-steps with concrete values. */
+  workedExample?: { label: string; detail: string }[];
+  /** v2: only for code-like topics; never translated. */
+  code?: { language: string; snippet: string };
+  /** v2: unscored self-check. */
+  checkpoint?: { question: string; options: string[]; correctIndex: number; explanation: string };
 }
 
 export interface TopicDeepDive {
+  /** 2 = primer / worked examples / checkpoints / wrap-up; absent = original format. */
+  version?: number;
+  primer?: {
+    whyItMatters: string;
+    prerequisites: { term: string; meaning: string }[];
+    objectives: string[];
+  };
   steps: DeepDiveStep[];
   commonPitfalls: string[];
+  misconceptions?: { myth: string; truth: string }[];
+  tradeoffs?: { useWhen: string[]; avoidWhen: string[] };
   cheatSheet: string[];
+  explainItBack?: string;
 }
 
 export interface QuizQuestion {

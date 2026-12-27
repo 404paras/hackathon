@@ -48,12 +48,22 @@ export function TutorDrawer({
   const [messages, setMessages] = useState<TutorMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState(false);
   const [translatingChat, setTranslatingChat] = useState(false);
   const [modelId, setModelId] = useState<TutorModelId>('sarvam-105b');
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const messagesLangRef = useRef<SupportedLang>(language);
   const messagesRef = useRef<TutorMessage[]>([]);
   messagesRef.current = messages;
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeRef.current();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
 
   // Reset thread when switching topics
   useEffect(() => {
@@ -135,6 +145,7 @@ export function TutorDrawer({
     const nextHistory: TutorMessage[] = [...messages, { role: 'user', content: trimmed }];
     setMessages(nextHistory);
     setInput('');
+    setSendError(false);
     setSending(true);
 
     try {
@@ -158,14 +169,10 @@ export function TutorDrawer({
         },
       ]);
     } catch {
-      setMessages([
-        ...nextHistory,
-        {
-          role: 'assistant',
-          content: 'Oops — the tutor hit a brief snag. Try asking that again or switching models!',
-          modelUsed: modelId,
-        },
-      ]);
+      // Roll back the optimistic message and restore the question so it can be resent.
+      setMessages(messages);
+      setInput(trimmed);
+      setSendError(true);
     } finally {
       setSending(false);
     }
@@ -188,6 +195,8 @@ export function TutorDrawer({
           onClick={onClose}
         >
           <motion.aside
+            role="dialog"
+            aria-label="AI tutor"
             initial={{ y: '100%', opacity: 0.7 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: '100%', opacity: 0.7 }}
@@ -328,6 +337,12 @@ export function TutorDrawer({
               )}
               <div ref={bottomRef} />
             </div>
+
+            {sendError && (
+              <p role="alert" className="border-t-2 border-[#111] bg-[#FFE1D9] px-4 py-2 text-xs font-bold">
+                The tutor hit a snag — your question is still below, tap send to try again.
+              </p>
+            )}
 
             {/* Composer */}
             <form

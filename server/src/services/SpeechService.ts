@@ -3,6 +3,8 @@ import type {
   ISpeechProvider,
   ITranslationProvider,
 } from '../integrations/sarvam/interfaces.js';
+import { createHash } from 'node:crypto';
+import { BoundedCache } from '../utils/boundedCache.js';
 import type { IVoiceGradeResult, SupportedLang } from '../types/domain.js';
 
 /**
@@ -16,8 +18,16 @@ export class SpeechService {
     private readonly curriculumAI: ICurriculumProvider
   ) {}
 
+  // Narration is identical for every learner of a topic. Base64 mp3s are big, so keep this small.
+  private readonly audioCache = new BoundedCache<{ audioBase64: string; mimeType: string }>(60);
+
   async generateAudioSpark(text: string, languageCode: SupportedLang) {
-    return this.speechAI.synthesizeAudioSpark(text, languageCode);
+    const key = `${languageCode}:${createHash('sha1').update(text).digest('hex')}`;
+    const hit = this.audioCache.get(key);
+    if (hit) return hit;
+    const audio = await this.speechAI.synthesizeAudioSpark(text, languageCode);
+    if (audio.audioBase64) this.audioCache.set(key, audio);
+    return audio;
   }
 
   async transcribeTopicSearch(audioBuffer: Buffer, filename: string, mimeType: string) {

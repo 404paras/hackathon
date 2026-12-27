@@ -6,6 +6,8 @@ const AI_FALLBACK_CODES = new Set([
   'AI_UPSTREAM_ERROR',
 ]);
 
+const PUBLIC_AUTH_PATH = /^\/api\/auth\/(me|login|onboard|demo|logout)$/;
+
 export class ApiError extends Error {
   public readonly status: number;
   public readonly code?: string;
@@ -50,6 +52,10 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
           },
         })
       );
+    }
+    // Login/signup/me legitimately return 401; anything else means the session expired.
+    if (response.status === 401 && typeof window !== 'undefined' && !PUBLIC_AUTH_PATH.test(path)) {
+      window.dispatchEvent(new CustomEvent('brainarcade:session-expired'));
     }
     throw new ApiError(
       payload?.error || `Request failed (${response.status})`,

@@ -40,6 +40,7 @@ function readInitialMcqCount(): McqCountOption {
 interface AppContextValue {
   user: User | null;
   dashboard: DashboardData | null;
+  dashboardError: string | null;
   hydrating: boolean;
   regeneratingPaths: boolean;
   byokStatus: ByokStatus;
@@ -63,6 +64,7 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
+  const [dashboardError, setDashboardError] = useState<string | null>(null);
   const [hydrating, setHydrating] = useState(true);
   const [regeneratingPaths, setRegeneratingPaths] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -92,7 +94,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setToast({ id, text, tone });
     window.setTimeout(() => {
       setToast((curr) => (curr?.id === id ? null : curr));
-    }, 3600);
+    }, tone === 'error' ? 6000 : 3600);
   }, []);
 
   const refreshByokStatus = useCallback(async () => {
@@ -108,9 +110,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async (explicitUserId?: string) => {
       const targetId = explicitUserId || user?.id;
       if (!targetId) return;
-      const data = await dashboardApi.getDashboard(targetId);
-      setDashboard(data);
-      setUser(data.user);
+      try {
+        const data = await dashboardApi.getDashboard(targetId);
+        setDashboard(data);
+        setUser(data.user);
+        setDashboardError(null);
+      } catch (err) {
+        setDashboardError(err instanceof Error ? err.message : 'Could not load your dashboard.');
+        throw err;
+      }
     },
     [user?.id]
   );
@@ -176,6 +184,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void authApi.logout().catch(() => {});
     setUser(null);
     setDashboard(null);
+    setDashboardError(null);
     setByokStatus({ configured: false, hint: null, keyHashPrefix: null });
     setAiUnavailableMessage(null);
     if (window.location.pathname !== '/') {
@@ -196,6 +205,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('brainarcade:ai-unavailable', handler);
   }, []);
 
+  // Any API call that returns 401 while signed in means the session cookie expired.
+  useEffect(() => {
+    if (!user) return;
+    const handler = () => {
+      logout();
+      showToast('Your session expired. Please sign in again.', 'error');
+    };
+    window.addEventListener('brainarcade:session-expired', handler);
+    return () => window.removeEventListener('brainarcade:session-expired', handler);
+  }, [user, logout, showToast]);
+
   // Hydrate securely from the server-verified HttpOnly session cookie
   useEffect(() => {
     let cancelled = false;
@@ -205,7 +225,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         setUser(sessionUser);
         const [data, keyStatus] = await Promise.all([
-          dashboardApi.getDashboard(sessionUser.id),
+          dashboardApi.getDashboard(sessionUser.id).catch((err: unknown) => {
+            if (!cancelled) {
+              setDashboardError(err instanceof Error ? err.message : 'Could not load your dashboard.');
+            }
+            return null;
+          }),
           authApi.getSarvamKeyStatus().catch(() => ({
             configured: false,
             hint: null,
@@ -213,8 +238,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
           })),
         ]);
         if (!cancelled) {
-          setDashboard(data);
-          setUser(data.user);
+          if (data) {
+            setDashboard(data);
+            setUser(data.user);
+          }
           setByokStatus(keyStatus);
         }
       })
@@ -235,6 +262,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         dashboard,
+        dashboardError,
         hydrating,
         regeneratingPaths,
         byokStatus,
@@ -257,6 +285,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       {toast && (
         <div className="fixed bottom-4 left-1/2 z-[100] w-[calc(100%-2rem)] max-w-md -translate-x-1/2">
           <div
+            role={toast.tone === 'error' ? 'alert' : 'status'}
             className={`arcade-card-sm px-4 py-3 text-sm font-bold text-center ${
               toast.tone === 'error'
                 ? 'bg-[#FFE1D9]'

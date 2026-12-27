@@ -13,7 +13,7 @@ import { useState } from 'react';
 import { ArcadeBadge } from '../../components/ui/ArcadeBadge';
 import { ArcadeButton } from '../../components/ui/ArcadeButton';
 import { ArcadeCard } from '../../components/ui/ArcadeCard';
-import { LoadingBlock } from '../../components/ui/LoadingBlock';
+import { DashboardPending } from './DashboardPending';
 import { QUICK_TOPIC_SUGGESTIONS } from '../../config/constants';
 import { useApp } from '../../context/AppContext';
 import { useDashboardTranslation } from '../../hooks/useTopicTranslation';
@@ -22,6 +22,7 @@ interface LearningPathDetailPageProps {
   pathId: string;
   onStartTopic: (canonicalTitle: string) => void;
   onOpenSettings: () => void;
+  onExplorePaths: () => void;
 }
 
 /**
@@ -35,8 +36,9 @@ export function LearningPathDetailPage({
   pathId,
   onStartTopic,
   onOpenSettings,
+  onExplorePaths,
 }: LearningPathDetailPageProps) {
-  const { user, dashboard, switchLearningPath, showToast } = useApp();
+  const { user, dashboard, switchLearningPath } = useApp();
   const [activating, setActivating] = useState(false);
 
   const activeLang = user?.preferredLang ?? 'en-IN';
@@ -47,24 +49,28 @@ export function LearningPathDetailPage({
   );
 
   if (!user || !dashboard || !displayDashboard) {
-    return (
-      <main className="mx-auto max-w-4xl px-3 py-8 sm:px-5">
-        <LoadingBlock
-          title="Loading Learning Path..."
-          subtitle="Preparing full syllabus and progress."
-        />
-      </main>
-    );
+    return <DashboardPending title="Loading Learning Path..." subtitle="Preparing full syllabus and progress." widthClass="max-w-4xl" />;
   }
 
   const allDisplayPaths = displayDashboard.learningPaths ?? [displayDashboard.learningPath];
   const allCanonicalPaths = dashboard.learningPaths ?? [dashboard.learningPath];
   const activePathId = dashboard.activeLearningPathId ?? dashboard.learningPath.id;
 
-  const displayPath =
-    allDisplayPaths.find((p) => p.id === pathId) ?? displayDashboard.learningPath;
-  const canonicalPath =
-    allCanonicalPaths.find((p) => p.id === pathId) ?? dashboard.learningPath;
+  const displayPath = allDisplayPaths.find((p) => p.id === pathId);
+  const canonicalPath = allCanonicalPaths.find((p) => p.id === pathId);
+  if (!displayPath || !canonicalPath) {
+    return (
+      <main className="mx-auto max-w-xl px-3 py-10 sm:px-5">
+        <ArcadeCard tone="white" className="space-y-3 text-center">
+          <h1 className="font-display text-xl font-extrabold">This learning path no longer exists</h1>
+          <p className="text-sm text-[#444]">It may have been replaced when your paths were regenerated.</p>
+          <ArcadeButton type="button" variant="ink" onClick={onExplorePaths}>
+            Back to my paths
+          </ArcadeButton>
+        </ArcadeCard>
+      </main>
+    );
+  }
 
   const isActivePath = displayPath.id === activePathId;
   const pct =
@@ -283,7 +289,7 @@ export function LearningPathDetailPage({
                     ) : isLocked ? (
                       <Lock className="h-3.5 w-3.5" />
                     ) : (
-                      `0${mod.order}`
+                      String(mod.order).padStart(2, '0')
                     )}
                   </span>
 
@@ -310,28 +316,24 @@ export function LearningPathDetailPage({
                   </div>
                 </div>
 
-                {clickable ? (
+                {isLocked ? (
+                  <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border-2 border-dashed border-[#111]/40 px-2.5 py-1.5 font-mono text-[10px] font-bold text-[#555] sm:self-center">
+                    <Lock className="h-3 w-3" />
+                    Master “{displayPath.activeModule?.title ?? 'the active module'}” to unlock
+                  </span>
+                ) : clickable ? (
                   <ArcadeButton
                     type="button"
                     variant={isActive ? 'ink' : 'white'}
-                    onClick={() => {
-                      if (isLocked) {
-                        showToast(
-                          `🔒 Master "${displayPath.activeModule?.title ?? 'the active module'}" first to unlock "${mod.title}".`,
-                          'info'
-                        );
-                        return;
-                      }
-                      onStartTopic(canonical.title);
-                    }}
+                    onClick={() => onStartTopic(canonical.title)}
                     className="shrink-0 self-start sm:self-center text-xs px-3.5 py-2"
                   >
                     <Play className="h-3.5 w-3.5 fill-current" />
-                    {isMastered ? 'Review' : isLocked ? 'Locked' : 'Start Now'}
+                    {isMastered ? 'Review' : 'Start Now'}
                   </ArcadeButton>
                 ) : (
                   <span className="shrink-0 font-mono text-[10px] font-bold uppercase text-[#555]">
-                    Module 0{mod.order}
+                    Module {String(mod.order).padStart(2, '0')}
                   </span>
                 )}
               </div>

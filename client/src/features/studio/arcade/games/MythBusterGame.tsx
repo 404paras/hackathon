@@ -173,7 +173,7 @@ export function MythBusterGame({ game, sfx, onFinish, onQuit }: ArcadeGameProps)
             }`}
           >
             <div className="font-mono text-xs font-extrabold uppercase">
-              {lastWasCorrect ? 'Nailed it! 🔥' : 'Actually a myth 🤯'}
+              {lastWasCorrect ? 'Nailed it! 🔥' : current.isTrue ? 'Actually a FACT ✅' : 'Actually a myth 🤯'}
             </div>
             <p className="mt-1 text-sm leading-snug text-[#111]">{current.explanation}</p>
             <ArcadeButton

@@ -51,3 +51,6 @@ export const quizAnswersKey = (base: string | null, questionIds: string[]) =>
   base ? `${base}:quiz:${questionIds.join(',')}` : null;
 
 export const lastTopicKey = (userId: string) => `brainarcade_last_topic:${userId}`;
+
+/** Last time the learner took a recall quiz on an already-mastered topic (powers the Home memory check). */
+export const recallKey = (userId: string, slug: string) => `brainarcade_recall:${userId}:${slug}`;
