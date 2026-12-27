@@ -148,31 +148,48 @@ Notes:
     style: LearningStyle;
   }): string {
     const styleGuide = STYLE_CONFIG[params.style].promptInstruction;
-    return `Create an interactive Full Deep Dive on "${params.topicTitle}" for a ${params.level} learner in "${params.fieldOfStudy}".
+    return `Create a complete, self-contained Deep Dive lesson on "${params.topicTitle}" for a ${params.level} learner in "${params.fieldOfStudy}". After finishing it, the learner should be able to explain the topic to someone else and apply it.
 Teaching Style (${params.style}): ${styleGuide}
 
-Choose the NATURAL number of steps (between 3 and 6 steps) that fits this topic's real complexity and the learner's ${params.level} level:
-- Use 3 steps for focused, tight concepts (zero padding or filler).
-- Use 4–5 steps for multi-stage mechanisms or architectures.
-- Use 6 steps only for rich, complex systems with distinct moving parts.
-
-Every explanation must be 100% technically accurate—never invent fake performance claims or misleading analogies.
+Structure: choose the NATURAL number of steps (3 to 5) for this topic's real complexity: 3 for a focused concept, 4 for a multi-stage mechanism, 5 only for rich systems with distinct moving parts. No padding.
+Every claim must be 100% technically accurate — never invent performance numbers, APIs, or misleading analogies. Worked examples must use concrete numbers/values and be internally consistent (re-check any arithmetic).
 
 Return ONLY valid JSON with these exact keys:
 {
+  "primer": {
+    "whyItMatters": "2-3 sentences: the real problem this solves and what goes wrong without it",
+    "prerequisites": [{ "term": "term the learner should already know", "meaning": "1 plain sentence" }],
+    "objectives": ["By the end you can ... (concrete, testable)", "...", "..."]
+  },
   "steps": [
     {
       "stepNumber": 1,
       "title": "Clear step title",
-      "explanation": "3-4 crisp, technically accurate sentences",
-      "example": "Concrete worked example or real scenario in 2-3 sentences",
-      "keyTakeaway": "1 punchy memorable takeaway line"
+      "explanation": "5-7 sentences that build the idea from first principles: what it is, why it works, and how it connects to the previous step",
+      "example": "1-2 sentences of real-world context where this step matters",
+      "workedExample": [
+        { "label": "Short sub-step name", "detail": "What happens here with concrete numbers or values" }
+      ],
+      "code": { "language": "python", "snippet": "short runnable snippet (max ~12 lines)" },
+      "checkpoint": {
+        "question": "One question that checks understanding of THIS step (apply it, don't recite it)",
+        "options": ["Option A", "Option B", "Option C"],
+        "correctIndex": 0,
+        "explanation": "1-2 sentences on why the right option is right and the best distractor is wrong"
+      },
+      "keyTakeaway": "1 memorable line"
     }
   ],
-  "commonPitfalls": ["Pitfall 1 (1 accurate sentence)", "Pitfall 2 (1 accurate sentence)", "Pitfall 3 (1 accurate sentence)"],
-  "cheatSheet": ["High-signal takeaway 1", "High-signal takeaway 2", "High-signal takeaway 3", "High-signal takeaway 4"]
+  "misconceptions": [{ "myth": "A belief learners commonly have", "truth": "The accurate correction in 1-2 sentences" }],
+  "tradeoffs": { "useWhen": ["situation where it is the right tool"], "avoidWhen": ["situation where something else is better"] },
+  "cheatSheet": ["High-signal takeaway 1", "High-signal takeaway 2", "High-signal takeaway 3", "High-signal takeaway 4"],
+  "explainItBack": "One sentence asking the learner to explain the core idea to a friend in their own words"
 }
-Ensure stepNumber increments sequentially starting at 1 (1..N where 3 <= N <= 6).`;
+Rules:
+- stepNumber increments from 1. Provide 3-4 workedExample sub-steps per step, ordered, using the SAME running scenario across steps where possible.
+- Include "code" ONLY when the topic is programming/technical and a snippet genuinely helps; otherwise OMIT the "code" key entirely.
+- checkpoint.options has EXACTLY 3 options; correctIndex is 0, 1 or 2 and should vary across steps.
+- Provide 1-3 prerequisites, exactly 3 objectives, 2-3 misconceptions, 2-3 useWhen and 2-3 avoidWhen items.`;
   },
 
   topicQuiz(params: {

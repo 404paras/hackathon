@@ -1,4 +1,4 @@
-import { ChevronDown, Headphones, Loader2, Pause, Play } from 'lucide-react';
+import { ChevronDown, Headphones, Loader2, Pause, Play, RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LANGUAGES } from '../../config/constants';
 import { getUi } from '../../config/i18n';
@@ -48,7 +48,7 @@ export function AudioSparkPlayer({
   autoPlayKey,
   headerExtra,
 }: AudioSparkPlayerProps) {
-  const { loading, playing, rate, currentTime, duration, error, togglePlay, setPlaybackRate } =
+  const { loading, playing, rate, currentTime, duration, error, togglePlay, seekTo, setPlaybackRate } =
     useAudioSpark(script, languageCode, { onEnded, autoPlayKey });
 
   const [speedOpen, setSpeedOpen] = useState(false);
@@ -141,14 +141,30 @@ export function AudioSparkPlayer({
 
           {/* Progress Bar + Timer */}
           <div className="mt-1.5 flex items-center gap-2">
-            <div className="h-2 flex-1 overflow-hidden rounded-full border border-[#111] bg-white">
-              <div
-                className="h-full bg-[#FF6B4A] transition-all duration-150"
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
+            <button
+              type="button"
+              onClick={() => seekTo(currentTime - 10)}
+              disabled={duration <= 0}
+              aria-label="Back 10 seconds"
+              title="Back 10 seconds"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-2 border-[#111] bg-white cursor-pointer disabled:opacity-40"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={Math.max(1, Math.floor(duration))}
+              step={1}
+              value={Math.floor(currentTime)}
+              disabled={duration <= 0}
+              onChange={(e) => seekTo(Number(e.target.value))}
+              aria-label="Seek audio"
+              style={{ background: `linear-gradient(to right,#FF6B4A ${progressPct}%,#fff ${progressPct}%)` }}
+              className="h-2 min-w-0 flex-1 cursor-pointer appearance-none rounded-full border border-[#111] disabled:cursor-default"
+            />
             <span className="font-mono text-[11px] font-bold shrink-0">
-              {formatTime(currentTime)} / {duration > 0 ? formatTime(duration) : '0:45'}
+              {formatTime(currentTime)} / {duration > 0 ? formatTime(duration) : '--:--'}
             </span>
           </div>
         </div>

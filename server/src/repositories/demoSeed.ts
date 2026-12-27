@@ -315,55 +315,148 @@ export const DEMO_CONSISTENT_HASHING_BRIEF: ITopicBrief = {
 };
 
 export const DEMO_CONSISTENT_HASHING_DEEP_DIVE: ITopicDeepDive = {
+  version: 2,
+  primer: {
+    whyItMatters:
+      'A cache cluster has to decide which server holds which key. The obvious rule breaks the moment you add or lose a server: nearly every key suddenly points somewhere new, every lookup misses, and your database takes the full load at the worst possible time.',
+    prerequisites: [
+      { term: 'Hash function', meaning: 'Turns any key (like "user:404") into a fixed-size number, the same way every time.' },
+      { term: 'Cache hit / miss', meaning: 'A hit finds the data on the cache server; a miss forces a slow trip to the database.' },
+    ],
+    objectives: [
+      'By the end you can explain why hash(key) % N reshuffles almost every key when N changes.',
+      'By the end you can find which server owns a key on a hash ring by hand.',
+      'By the end you can say what virtual nodes fix and how many keys move when a server joins.',
+    ],
+  },
   steps: [
     {
       stepNumber: 1,
-      title: 'Why Naive Modulo Hashing Breaks at Scale',
+      title: 'Why naive modulo hashing breaks at scale',
       explanation:
-        'When you route keys with `hash(key) % N`, the server assignment depends directly on `N`. If `N` changes from 4 to 5 (scaling up) or 4 to 3 (a crash), almost every key evaluates to a different remainder.',
+        'The simplest way to spread keys is server = hash(key) % N, where N is the number of servers. It is fast and even, so it works until N changes. The remainder depends directly on N, so changing N changes the answer for almost every key, not just a few. After a resize, most keys point at a server that has never seen them, so those lookups all miss. Those misses land on the database together, which is how a routine scale-up turns into an outage. The fix has to make a key\'s home independent of the total server count.',
       example:
-        'Key hash 14 with N=4 goes to Server 2 (14 % 4 = 2). Add 1 server (N=5) and 14 % 5 = 4 — cache miss! Multiply that by 10 million keys and your database melts.',
+        'A 4-server cache is scaled to 5 servers during a sale, and the hit rate drops from 95% to about 19% for the next few minutes.',
+      workedExample: [
+        { label: 'Before: N = 4', detail: 'Keys with hashes 10, 11, 12, 13, 14 land on servers 10%4=2, 11%4=3, 12%4=0, 13%4=1, 14%4=2.' },
+        { label: 'After: N = 5', detail: 'The same keys now land on 10%5=0, 11%5=1, 12%5=2, 13%5=3, 14%5=4. Every one of these 5 keys moved.' },
+        { label: 'In general', detail: 'A key stays only when k%4 equals k%5. That holds for just 4 of every 20 hash values, so about 80% of keys move.' },
+      ],
+      checkpoint: {
+        question: 'A cluster using hash(key) % N grows from 4 to 5 servers. Roughly what share of cached keys now map to a different server?',
+        options: ['About 20%', 'About 80%', 'Almost none'],
+        correctIndex: 1,
+        explanation: 'Only hash values where k%4 == k%5 keep their server, 4 out of every 20, so about 80% move. "About 20%" is the share that stays.',
+      },
       keyTakeaway: 'Never tie key placement directly to the total server count N.',
     },
     {
       stepNumber: 2,
-      title: 'Placing Both Servers & Keys on One Ring',
+      title: 'Putting servers and keys on one ring',
       explanation:
-        'Consistent hashing hashes server IPs and data keys into the same integer ring (0 to 2³² − 1). Using binary search on a sorted list of server hashes, finding the first server clockwise takes only O(log M) time.',
+        'Consistent hashing hashes both servers and keys onto the same circle of positions, 0 to 360 degrees in our drawings (in real systems 0 to 2³²−1). A key belongs to the first server you meet walking clockwise from the key\'s position. If you pass the end of the circle you wrap around to 0. Because positions come from the hash and not from N, adding or removing a server only changes ownership near that server. Servers are kept in a sorted list, so finding a key\'s owner is a binary search, O(log M) for M server positions.',
       example:
-        'Servers sit at positions 100, 500, and 900. A key hashing to 320 walks clockwise and lands on Server 500. A key at 950 wraps around 0 and lands on Server 100.',
-      keyTakeaway: 'Keys always belong to the next live server clockwise on the ring.',
+        'Discord routes a guild\'s traffic by hashing its ID onto a ring of nodes, so a node joining only takes over its neighbour\'s slice.',
+      workedExample: [
+        { label: 'Place servers', detail: 'S1 at 40°, S2 at 130°, S3 at 210°, S4 at 310°.' },
+        { label: 'Hash a key', detail: 'hash("user:404") = 142°. Walk clockwise: 142° → the next server is S3 at 210°.' },
+        { label: 'Wrap around', detail: 'A key at 330° has no server before 360°, so it wraps past 0° and lands on S1 at 40°.' },
+      ],
+      code: {
+        language: 'python',
+        snippet:
+          'import bisect\n\nring = [(40, "S1"), (130, "S2"), (210, "S3"), (310, "S4")]\npoints = [p for p, _ in ring]\n\ndef owner(h):\n    i = bisect.bisect_left(points, h) % len(ring)\n    return ring[i][1]\n\nprint(owner(142))  # S3\nprint(owner(330))  # S1 (wrapped)',
+      },
+      checkpoint: {
+        question: 'Servers sit at 40°, 130°, 210° and 310°. A key hashes to 330°. Which server owns it?',
+        options: ['S4 at 310°', 'S1 at 40°', 'S3 at 210°'],
+        correctIndex: 1,
+        explanation: 'You always walk clockwise. From 330° the next position is 360°=0°, then 40°, which is S1. S4 sits counter-clockwise of the key.',
+      },
+      keyTakeaway: 'A key belongs to the next live server clockwise on the ring.',
     },
     {
       stepNumber: 3,
-      title: 'Solving Uneven Slices with Virtual Nodes',
+      title: 'Smoothing uneven slices with virtual nodes',
       explanation:
-        'With only 3 physical servers, random hashes can cluster together, leaving one server holding 70% of the ring. Virtual nodes fix this by placing 50–200 hashed replicas of each physical server all around the circle.',
+        'With only a few servers, random positions can bunch together, so one server owns a huge arc and gets most of the traffic. A server\'s load is proportional to the arc of the ring it owns. Virtual nodes fix this by hashing each physical server to many positions, typically 100 to 200 labels like S1#1, S1#2 and so on. Each server then owns many small arcs scattered around the circle, and by the law of large numbers its total share lands close to 1/N. It also lets you give stronger machines more virtual nodes so they take proportionally more load.',
       example:
-        'Server A becomes A#1, A#2, ... A#100 spread across the ring. Stronger hardware (2× RAM) can simply be given 200 virtual nodes instead of 100!',
-      keyTakeaway: 'Virtual nodes smooth load distribution and support heterogeneous hardware.',
+        'Apache Cassandra assigns each node many token ranges (vnodes) so adding a node takes small pieces from every existing node instead of one neighbour.',
+      workedExample: [
+        { label: 'One point each', detail: 'Servers at 10°, 20° and 200°. Arc owned: A = 170°, B = 10°, C = 180° → shares of roughly 47%, 3% and 50%.' },
+        { label: 'Many points each', detail: 'Give each of the 3 servers 100 positions. Every server now owns 100 small arcs spread around the ring.' },
+        { label: 'Result', detail: 'Each share lands near 33% (1/3) instead of 3% to 50%. A server with 2× the RAM can simply get 200 virtual nodes.' },
+      ],
+      checkpoint: {
+        question: 'Why do virtual nodes make load more even?',
+        options: [
+          'Each server owns many small arcs, so random gaps average out',
+          'They make the hash function run faster',
+          'They remove the need for a ring altogether',
+        ],
+        correctIndex: 0,
+        explanation: 'Load follows the owned arc length. Many small random arcs per server sum to close to the fair share. They do not change hash speed or remove the ring.',
+      },
+      keyTakeaway: 'Virtual nodes smooth load and let stronger hardware carry more.',
     },
     {
       stepNumber: 4,
-      title: 'Handling Crashes & Replication Gracefully',
+      title: 'Adding and losing servers, and keeping replicas',
       explanation:
-        'When Server B dies, its keys automatically walk clockwise to the next virtual node owned by a different physical server. For durability, systems store replicas on the next R distinct physical servers clockwise.',
+        'When a server joins, it takes over only the keys between its position and the previous server counter-clockwise. Every other key keeps its owner, so the change is roughly 1/N of all keys. When a server dies, its keys simply move clockwise to the next server. For durability, systems copy each key to the next R distinct physical servers clockwise. It matters that they are distinct machines: if two replicas share one machine, losing that machine loses both copies.',
       example:
-        'With replication factor R=3, DynamoDB writes every key to its primary clockwise server plus the next 2 unique physical servers on the ring.',
-      keyTakeaway: 'Consistent hashing powers both cache routing and fault-tolerant replication.',
+        'Amazon DynamoDB places each item on its owner and the next servers clockwise, so any single failure still leaves live copies.',
+      workedExample: [
+        { label: 'Server joins', detail: 'S5 joins at 180°, between S2 (130°) and S3 (210°). Only keys in 130°–180° move from S3 to S5, which is 50° of 360° ≈ 14% of keys.' },
+        { label: 'Compare', detail: 'Going from 4 to 5 servers with modulo would have moved about 80% of keys.' },
+        { label: 'Replicas (R=3)', detail: 'A key at 142° is stored on S3 (210°), then the next distinct servers clockwise: S4 (310°) and S1 (40°).' },
+      ],
+      checkpoint: {
+        question: 'S5 joins at 180°, between S2 at 130° and S3 at 210°. Which keys move to S5?',
+        options: ['Only keys between 130° and 180°', 'Every key on the ring', 'Keys between 180° and 210°'],
+        correctIndex: 0,
+        explanation: 'Keys in 130°–180° used to walk clockwise to S3 but now meet S5 first. Keys in 180°–210° still reach S3, and all other keys are unaffected.',
+      },
+      keyTakeaway: 'Only a small neighbouring slice moves, and replicas go to distinct machines.',
+    },
+  ],
+  misconceptions: [
+    {
+      myth: '“Consistent hashing balances load automatically.”',
+      truth: 'Without virtual nodes a small cluster is often badly skewed. It also balances key count, not a single viral key that gets a million requests per second.',
+    },
+    {
+      myth: '“Replicas can go on the next R points on the ring.”',
+      truth: 'Skip points owned by a machine you already chose; the R replicas must be on R distinct physical servers.',
+    },
+    {
+      myth: '“No keys move when a server joins.”',
+      truth: 'About 1/N of keys move, just far fewer than the ~80% a modulo scheme would move.',
     },
   ],
   commonPitfalls: [
-    'Forgetting virtual nodes — leads to severe hotspot servers when cluster size is small.',
-    'Replicating to the next R virtual nodes instead of R *distinct physical* servers (risks storing 2 copies on the same machine).',
-    'Ignoring celebrity/hot keys — consistent hashing balances key count, not a single viral key getting 1M req/sec.',
+    'Forgetting virtual nodes, which leaves hotspot servers when the cluster is small.',
+    'Replicating to the next R virtual nodes instead of R distinct physical servers.',
+    'Ignoring hot keys: consistent hashing balances key count, not one viral key.',
   ],
+  tradeoffs: {
+    useWhen: [
+      'Servers are added or removed often (autoscaling caches, sharded databases).',
+      'You want to move as little data as possible on a membership change.',
+    ],
+    avoidWhen: [
+      'The cluster size never changes, so plain modulo is simpler and just as good.',
+      'You need strict ordered range queries; use range partitioning instead.',
+    ],
+  },
   cheatSheet: [
-    'Naive `hash(k) % N` remaps ~80–95% of keys on resize; Consistent Hashing remaps only `K / N`.',
-    'Lookup time complexity: `O(log(servers × vnodes))` via binary search on a sorted ring.',
-    'Always use Virtual Nodes (typically 100–200 per server) for uniform variance.',
-    'Used in Amazon DynamoDB, Apache Cassandra, Discord, and Akamai CDN.',
+    'hash(k) % N remaps about 80% of keys when N goes from 4 to 5; consistent hashing remaps about 1/N.',
+    'A key belongs to the next server clockwise; lookups are a binary search, O(log M).',
+    'Use 100–200 virtual nodes per server so each share lands near 1/N.',
+    'Replicate to R distinct physical servers, not R ring points.',
   ],
+  explainItBack:
+    'In your own words: why does adding one server to a consistent-hashing cluster move far fewer keys than modulo hashing?',
 };
 
 export const DEMO_CONSISTENT_HASHING_QUIZ: ITopicQuiz = {

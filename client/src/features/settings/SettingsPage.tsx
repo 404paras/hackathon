@@ -95,7 +95,9 @@ export function SettingsPage({
       setPreferredLang(user.preferredLang);
       setQuizCount(defaultMcqCount);
     }
-  }, [user, defaultMcqCount]);
+    // Reset only on account switch, not when a save elsewhere replaces the user object.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, defaultMcqCount]);
 
   const trackChanged = useMemo(() => {
     if (!user) return false;

@@ -28,6 +28,7 @@ import {
   lastTopicKey,
   quizAnswersKey,
   readStored,
+  recallKey,
   studyKey,
   writeStored,
   type LastTopic,
@@ -330,6 +331,8 @@ export function TopicStudioPage({
         voiceFeedback: payload.voiceResult?.feedback ?? null,
       });
       setSessionUser(result.user);
+      // A quiz on an already-mastered topic counts as a recall, so Home's memory check moves on.
+      if (result.progress.status === 'mastered') writeStored(recallKey(user.id, topic.slug), Date.now());
       clearStored(quizAnswersKey(studyBase, quiz?.questions.map((q) => q.id) ?? []));
       setTopicProgress(result.progress);
       setCompletionResult(result);

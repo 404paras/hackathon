@@ -14,6 +14,7 @@ import {
   DEMO_ZINE_PAGES,
 } from '../repositories/demoSeed.js';
 import type { GameFormat, IUser, SkillLevel, SupportedLang } from '../types/domain.js';
+import { DEEP_DIVE_VERSION } from '../integrations/sarvam/deepDiveSanitizer.js';
 import { AppError } from '../utils/AppError.js';
 
 /**
@@ -105,9 +106,11 @@ export class AuthService {
       demoUser = await this.userRepo.upsertByEmail(buildDemoUserSeed());
 
       // Seed 4 mastered topics so the Skill Map and Stamp Book shine immediately
-      const nowIso = new Date().toISOString();
+      // Staggered mastery dates so the Home "Memory check" has something to resurface.
+      const DAY_MS = 24 * 60 * 60 * 1000;
+      const daysAgo = [8, 6, 5, 4];
       await Promise.all(
-        DEMO_MASTERED_TOPICS.map((item) =>
+        DEMO_MASTERED_TOPICS.map((item, i) =>
           this.progressRepo.upsert(demoUser!.id, item.topicSlug, {
             topicTitle: item.topicTitle,
             status: 'mastered',
@@ -117,7 +120,7 @@ export class AuthService {
             voiceTranscript: null,
             voiceFeedback: null,
             xpEarned: item.xpEarned,
-            masteredAt: nowIso,
+            masteredAt: new Date(Date.now() - (daysAgo[i] ?? 4) * DAY_MS).toISOString(),
             gamesPlayed: [],
             zineCollected: item.zineCollected ?? false,
           })
@@ -227,7 +230,7 @@ export class AuthService {
     const existing = await this.topicRepo.findByKey('consistent-hashing', 'intermediate', 'practical');
     if (
       existing?.brief?.diagram?.exampleInput &&
-      existing?.deepDive &&
+      existing?.deepDive?.version === DEEP_DIVE_VERSION &&
       existing?.quiz &&
       existing?.games &&
       Object.keys(existing.games).length >= 2

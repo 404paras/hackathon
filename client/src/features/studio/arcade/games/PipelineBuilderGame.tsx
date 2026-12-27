@@ -117,7 +117,14 @@ export function PipelineBuilderGame({ game, sfx, onFinish, onQuit }: ArcadeGameP
       setRevealed(true);
       setSlots([...correctOrder]);
       window.setTimeout(() => finish(correctOrder, false, false), 1400);
+      return;
     }
+
+    // Bounce wrong slots back to the tray and let the learner try again.
+    window.setTimeout(() => {
+      setSlots(nextSlots);
+      setChecked(false);
+    }, 700);
   };
 
   const traySteps = steps.filter((s) => !slots.includes(s.id));

@@ -27,12 +27,11 @@ function shuffleDeck(items: DeckCard[]): DeckCard[] {
 
 /**
  * Memory Pairs: flip cards to match each concept term with its matching definition.
- * Win condition: all pairs matched within `pairs.length * 3` moves before time runs out.
+ * Win condition: all pairs matched before time runs out; moves are only the score.
  */
 export function MemoryPairsGame({ game, sfx, onFinish, onQuit }: ArcadeGameProps) {
   const memoryGame = game as MemoryGame;
   const { pairs } = memoryGame.payload;
-  const maxWinMoves = pairs.length * 3;
 
   const deck = useMemo<DeckCard[]>(() => {
     const cards: DeckCard[] = [];
@@ -59,7 +58,7 @@ export function MemoryPairsGame({ game, sfx, onFinish, onQuit }: ArcadeGameProps
 
     const matchedTotal = Object.values(finalMatched).filter(Boolean).length;
     const allMatched = matchedTotal === pairs.length;
-    const won = allMatched && finalMoves <= maxWinMoves;
+    const won = allMatched;
     if (won) sfx.playWin();
 
     const explanations: GameExplanationRow[] = pairs.map((p, idx) => ({
@@ -72,9 +71,7 @@ export function MemoryPairsGame({ game, sfx, onFinish, onQuit }: ArcadeGameProps
       won,
       scoreText: expired
         ? `Time! ${matchedTotal}/${pairs.length} pairs in ${finalMoves} moves`
-        : won
-          ? `Matched all ${pairs.length} pairs in ${finalMoves} moves!`
-          : `All ${pairs.length} matched in ${finalMoves} moves (target ≤ ${maxWinMoves})`,
+        : `Matched all ${pairs.length} pairs in ${finalMoves} moves!`,
       explanations,
     });
   };
@@ -152,9 +149,7 @@ export function MemoryPairsGame({ game, sfx, onFinish, onQuit }: ArcadeGameProps
           <span>
             Pairs: {matchedCount}/{pairs.length}
           </span>
-          <span className={moves > maxWinMoves ? 'text-[#B91C1C]' : ''}>
-            Moves: {moves} (Win ≤ {maxWinMoves})
-          </span>
+          <span>Moves: {moves} (fewer is better)</span>
         </div>
       </ArcadeCard>
 

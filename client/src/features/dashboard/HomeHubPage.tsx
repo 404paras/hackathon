@@ -1,19 +1,9 @@
-import {
-  ArrowRight,
-  Compass,
-  Eye,
-  Mic,
-  RotateCcw,
-  Search,
-  Sparkles,
-  Square,
-  Star,
-} from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { Mic, Search, Square } from 'lucide-react';
+import { useRef, useState, type FormEvent } from 'react';
 import { ArcadeBadge } from '../../components/ui/ArcadeBadge';
 import { ArcadeButton } from '../../components/ui/ArcadeButton';
 import { ArcadeCard } from '../../components/ui/ArcadeCard';
-import { LoadingBlock } from '../../components/ui/LoadingBlock';
+import { DashboardPending } from './DashboardPending';
 import { QUICK_TOPIC_SUGGESTIONS } from '../../config/constants';
 import { getUi } from '../../config/i18n';
 import { useApp } from '../../context/AppContext';
@@ -25,8 +15,9 @@ import { sarvamApi } from '../../services/api/sarvamApi';
 import { topicApi } from '../../services/api/topicApi';
 import { lastTopicKey, readStored, type LastTopic } from '../../utils/studyProgress';
 import { CollectionShelf } from './CollectionShelf';
-import { DailySparkCard } from './DailySparkCard';
-import { CurrentLearningPathCard } from './LearningPathView';
+import { MemoryCheckCard, pickMemoryCheck } from './MemoryCheckCard';
+import { NextActionHero } from './NextActionHero';
+import { PathTrail } from './PathTrail';
 
 const STUDIO_TABS: readonly StudioTab[] = ['brief', 'deepDive', 'arcade', 'quiz'];
 
@@ -37,11 +28,8 @@ interface HomeHubPageProps {
 }
 
 /**
- * Clean, balanced BrainArcade Home Hub (`/`):
- * 1) Greeting + Quick Search / Voice bar
- * 2) Today's Daily Spark (strictly drives the Daily Streak)
- * 3) Current Learning Path (balanced full-width card -> "Continue Learning" opens `/paths/:id`)
- * 4) Symmetrical Bottom Split: Explore Learning Paths gateway (`/paths`) + Mastery Seals & Zine Shelf
+ * Home Hub (`/`): greeting + search → one "next best step" hero → track trail (+ memory check)
+ * → compact shelf row (stamps/zines + other paths).
  */
 export function HomeHubPage({
   onOpenTopic,
@@ -53,6 +41,7 @@ export function HomeHubPage({
   const [shuffling, setShuffling] = useState(false);
   const [transcribingVoice, setTranscribingVoice] = useState(false);
   const [resettingDemo, setResettingDemo] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const voice = useVoiceRecorder(async (blob) => {
     try {
@@ -81,14 +70,7 @@ export function HomeHubPage({
   );
 
   if (!user || !dashboard || !displayDashboard) {
-    return (
-      <main className="mx-auto max-w-6xl px-3 py-8 sm:px-5">
-        <LoadingBlock
-          title="Building Your Learning Paths..."
-          subtitle="Sequencing your Recommended & tailored study tracks."
-        />
-      </main>
-    );
+    return <DashboardPending title="Building Your Learning Paths..." subtitle="Sequencing your Recommended & tailored study tracks." />;
   }
 
   const allPaths = displayDashboard.learningPaths ?? [displayDashboard.learningPath];
@@ -102,18 +84,13 @@ export function HomeHubPage({
     !dashboard.progress.some((p) => p.topicSlug === last.slug && p.status === 'mastered')
       ? last
       : null;
-  const resumeTabLabel = resume
-    ? {
-        brief: ui.tabBrief,
-        deepDive: ui.tabDeepDive,
-        arcade: ui.tabArcade,
-        quiz: ui.tabQuiz,
-      }[resume.tab]
-    : '';
   const activePathId = displayDashboard.activeLearningPathId ?? displayDashboard.learningPath.id;
-  const exploreTracks = allPaths
+  const otherPaths = allPaths
     .filter((t) => t.id !== activePathId)
-    .sort((a, b) => Number(b.recommended) - Number(a.recommended));
+    .sort((x, y) => Number(y.recommended) - Number(x.recommended));
+  const memory = pickMemoryCheck(dashboard.progress, user.id);
+  const memoryShown =
+    memory && (displayDashboard.progress.find((p) => p.id === memory.p.id)?.topicTitle ?? memory.p.topicTitle);
 
   const handleSearchSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -170,15 +147,14 @@ export function HomeHubPage({
           </div>
 
           {user.isDemo && (
-            <ArcadeButton
-              variant="white"
+            <button
+              type="button"
               onClick={handleResetDemo}
               disabled={resettingDemo}
-              className="self-start sm:self-auto text-xs px-3 py-2"
+              className="self-start font-mono text-[11px] font-bold text-[#555] underline decoration-dotted underline-offset-2 cursor-pointer hover:text-[#111] disabled:opacity-50 sm:self-auto"
             >
-              <RotateCcw className={`h-3.5 w-3.5 ${resettingDemo ? 'animate-spin' : ''}`} />
-              {ui.resetDemo}
-            </ArcadeButton>
+              {resettingDemo ? '…' : ui.resetDemo}
+            </button>
           )}
         </div>
 
@@ -189,6 +165,7 @@ export function HomeHubPage({
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#555]" />
             <input
+              ref={searchRef}
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -228,120 +205,80 @@ export function HomeHubPage({
         {voice.error && <p className="text-xs font-bold text-[#B91C1C]">{voice.error}</p>}
       </div>
 
-      {/* 1b. Resume the last unfinished topic exactly where you left it */}
-      {resume && (
-        <button
-          type="button"
-          onClick={() => onOpenTopic(resume.title, resume.tab)}
-          className="flex w-full items-center justify-between gap-3 rounded-2xl border-[2.5px] border-[#111] bg-[#A7F3D0] px-4 py-3 text-left shadow-[4px_4px_0_#111] cursor-pointer transition hover:bg-[#FFE866]"
-        >
-          <span className="min-w-0">
-            <span className="block font-mono text-[11px] font-extrabold uppercase text-[#047857]">
-              ↺ {ui.continueWhereLeftOff}
-            </span>
-            <span className="block truncate font-display text-base font-extrabold">
-              {resume.title} · {resumeTabLabel}
-            </span>
-          </span>
-          <ArrowRight className="h-4 w-4 shrink-0" />
-        </button>
-      )}
-
-      {/* 2. Today's Daily Spark — Strictly Powers the Daily Learning Streak */}
-      <DailySparkCard
-        spark={displayDashboard.dailySpark}
-        canonicalTitle={dashboard.dailySpark.title}
-        streakCount={user.streakCount}
+      {/* 2. One next best step (resume > today's spark > active track module) */}
+      <NextActionHero
+        dashboard={dashboard}
+        display={displayDashboard}
+        resume={resume}
         language={activeLang}
         shuffling={shuffling}
-        onStart={onOpenTopic}
+        onOpenTopic={onOpenTopic}
         onShuffle={handleShuffleSpark}
+        onFocusSearch={() => searchRef.current?.focus()}
       />
 
-      {/* 3. Current Learning Path — Full-Width Balanced Card -> Opens `/paths/:id` */}
-      <CurrentLearningPathCard
-        path={displayDashboard.learningPath}
-        onContinueLearning={onOpenPathDetail}
-      />
-
-      {/* 4. Balanced Bottom Row: Explore Learning Paths (Left 7 cols) + Collection Shelf (Right 5 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-7">
-          <ArcadeCard tone="white" className="space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Compass className="h-4 w-4 text-[#FF6B4A]" />
-                  <h2 className="font-display text-xl font-extrabold">{ui.exploreLearningPaths}</h2>
-                </div>
-                <p className="text-xs text-[#555] mt-0.5">
-                  {ui.exploreLearningPathsDesc}
-                </p>
-              </div>
-
-              <ArcadeButton
-                type="button"
-                variant="yellow"
-                onClick={onOpenExplorePaths}
-                className="!py-2 !px-3.5 text-xs shrink-0"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                {ui.exploreAllPaths}
-                <ArrowRight className="h-3.5 w-3.5" />
-              </ArcadeButton>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {exploreTracks.map((track) => (
-                <div
-                  key={track.id}
-                  className="flex flex-col justify-between rounded-2xl border-2 border-[#111] bg-[#FFFDF5] p-3.5 shadow-[2px_2px_0_#111] hover:bg-white transition"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-md border border-[#111] px-2 py-0.5 font-mono text-[9px] font-extrabold uppercase ${
-                          track.recommended ? 'bg-[#FFE866]' : 'bg-[#DDD6FE]'
-                        }`}
-                      >
-                        {track.recommended && <Star className="h-2.5 w-2.5 fill-current" />}
-                        {track.recommended ? ui.recommended : track.focusTag}
-                      </span>
-                      <span className="font-mono text-[10px] font-bold text-[#555]">
-                        {ui.modulesCount(track.totalCount)}
-                      </span>
-                    </div>
-
-                    <h3 className="font-display text-base font-extrabold leading-snug">
-                      {track.title}
-                    </h3>
-                    <p className="text-xs text-[#444] line-clamp-2 leading-relaxed">
-                      {track.description}
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onOpenPathDetail(track.id)}
-                    className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border-2 border-[#111] bg-white py-2 font-display text-xs font-extrabold text-[#111] shadow-[2px_2px_0_#111] hover:bg-[#FFE866] cursor-pointer transition"
-                  >
-                    <Eye className="h-3.5 w-3.5" />
-                    {ui.checkWhatsInside}
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          </ArcadeCard>
-        </div>
-
-        <div className="lg:col-span-5">
-          <CollectionShelf
-            progress={displayDashboard.progress}
-            canonicalProgress={dashboard.progress}
-            onSelectTopic={onOpenTopic}
+      {/* 3. Track trail (+ memory check when something is due) */}
+      <div className={memory ? 'grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[1.6fr_1fr]' : ''}>
+        <PathTrail
+          path={displayDashboard.learningPath}
+          canonical={dashboard.learningPath}
+          language={activeLang}
+          onOpenTopic={onOpenTopic}
+          onOpenPathDetail={onOpenPathDetail}
+        />
+        {memory && memoryShown && (
+          <MemoryCheckCard
+            item={memory}
+            shownTitle={memoryShown}
+            language={activeLang}
+            onRecall={(title) => onOpenTopic(title, 'quiz')}
           />
-        </div>
+        )}
+      </div>
+
+      {/* 4. Compact shelf row */}
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-2">
+        <CollectionShelf
+          progress={displayDashboard.progress}
+          canonicalProgress={dashboard.progress}
+          onSelectTopic={onOpenTopic}
+        />
+
+        {otherPaths.length > 0 && (
+          <ArcadeCard tone="white" className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-mono text-xs font-extrabold uppercase">{ui.shelfOtherPaths}</h2>
+              <button
+                type="button"
+                onClick={onOpenExplorePaths}
+                className="font-mono text-xs font-extrabold text-[#6D28D9] cursor-pointer hover:underline"
+              >
+                {ui.exploreAllPaths} →
+              </button>
+            </div>
+            {otherPaths.slice(0, 3).map((track) => (
+              <button
+                key={track.id}
+                type="button"
+                onClick={() => onOpenPathDetail(track.id)}
+                className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-xl border-2 border-[#111] bg-[#FFFDF5] px-3 py-2 text-left cursor-pointer transition hover:bg-[#FFE866]"
+              >
+                <span className="min-w-0">
+                  <span className="block truncate font-display text-sm font-extrabold">{track.title}</span>
+                  <span className="font-mono text-[10px] font-bold text-[#555]">
+                    {track.completedCount}/{track.totalCount} · {ui.modulesCount(track.totalCount)}
+                  </span>
+                </span>
+                <span className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full border-[1.5px] border-[#111] bg-white">
+                  <span
+                    className="block h-full bg-[#111]"
+                    style={{ width: `${track.totalCount ? (track.completedCount / track.totalCount) * 100 : 0}%` }}
+                  />
+                </span>
+              </button>
+            ))}
+          </ArcadeCard>
+        )}
       </div>
     </main>
   );

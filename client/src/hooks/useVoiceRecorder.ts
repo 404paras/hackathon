@@ -39,7 +39,7 @@ export function useVoiceRecorder(onComplete?: (blob: Blob) => void) {
 
   const startRecording = useCallback(async () => {
     setError(null);
-    if (!navigator.mediaDevices?.getUserMedia) {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       setError('Microphone recording is not supported on this browser.');
       return;
     }
@@ -60,6 +60,8 @@ export function useVoiceRecorder(onComplete?: (blob: Blob) => void) {
         const blob = new Blob(chunksRef.current, { type: mimeType || 'audio/webm' });
         if (blob.size > 500) {
           onCompleteRef.current?.(blob);
+        } else {
+          setError('That recording was too short — hold the mic a little longer and try again.');
         }
       };
 
@@ -77,8 +79,17 @@ export function useVoiceRecorder(onComplete?: (blob: Blob) => void) {
           return prev + 1;
         });
       }, 1000);
-    } catch {
-      setError('Microphone permission denied. Please allow mic access and try again.');
+    } catch (err) {
+      const name = err instanceof DOMException ? err.name : '';
+      setError(
+        name === 'NotFoundError' || name === 'OverconstrainedError'
+          ? 'No microphone found. Plug one in and try again.'
+          : name === 'NotReadableError'
+            ? 'Your microphone is in use by another app. Close it and try again.'
+            : name === 'NotAllowedError' || name === 'SecurityError'
+              ? 'Microphone permission denied. Please allow mic access and try again.'
+              : 'Could not start recording. Please try again.'
+      );
       cleanupStream();
     }
   }, [cleanupStream, stopRecording]);

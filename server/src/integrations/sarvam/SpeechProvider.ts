@@ -18,13 +18,16 @@ export class SarvamSpeechProvider implements ISpeechProvider {
       const langMeta = LANGUAGE_CONFIG[languageCode] ?? LANGUAGE_CONFIG['en-IN'];
       const cleanedText = text.replace(/[*#`_]/g, '').trim().slice(0, 2200);
 
-      const response = await client.textToSpeech.convert({
-        model: SARVAM_MODELS.TTS,
-        text: cleanedText,
-        language_code: langMeta.ttsLanguageCode as never,
-        ...(langMeta.ttsSpeaker ? { speaker: langMeta.ttsSpeaker as never } : {}),
-        output_audio_codec: 'mp3',
-      });
+      const response = await client.textToSpeech.convert(
+        {
+          model: SARVAM_MODELS.TTS,
+          text: cleanedText,
+          language_code: langMeta.ttsLanguageCode as never,
+          ...(langMeta.ttsSpeaker ? { speaker: langMeta.ttsSpeaker as never } : {}),
+          output_audio_codec: 'mp3',
+        },
+        { timeoutInSeconds: 20, maxRetries: 1 }
+      );
 
       const audioBase64 = (response.audios || []).join('');
       return {

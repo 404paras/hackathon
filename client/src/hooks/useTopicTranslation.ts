@@ -8,6 +8,11 @@ import type {
   TopicQuiz,
 } from '../types';
 
+// Module scope: translations survive navigating between tabs/pages (content-keyed, not user-specific).
+const briefCache = new Map<string, { title: string; brief: TopicBrief }>();
+const deepDiveCache = new Map<string, TopicDeepDive>();
+const quizCache = new Map<string, TopicQuiz>();
+
 export interface TranslatedBriefBundle {
   title: string;
   brief: TopicBrief | undefined;
@@ -31,7 +36,6 @@ export function useBriefTranslation(
     brief,
   });
   const [translating, setTranslating] = useState(false);
-  const cacheRef = useRef<Map<string, { title: string; brief: TopicBrief }>>(new Map());
 
   useEffect(() => {
     if (!brief) {
@@ -47,7 +51,7 @@ export function useBriefTranslation(
     }
 
     const cacheKey = `${targetLang}::${topicTitle}::${brief.subtitle.slice(0, 40)}`;
-    const cached = cacheRef.current.get(cacheKey);
+    const cached = briefCache.get(cacheKey);
     if (cached) {
       setBundle(cached);
       setTranslating(false);
@@ -147,7 +151,7 @@ export function useBriefTranslation(
         };
 
         const nextBundle = { title: nextTitle, brief: nextBrief };
-        cacheRef.current.set(cacheKey, nextBundle);
+        briefCache.set(cacheKey, nextBundle);
         setBundle(nextBundle);
       })
       .catch(() => {
@@ -166,6 +170,42 @@ export function useBriefTranslation(
 }
 
 /**
+ * Applies `fn` to every human-readable string of a Deep Dive, in a fixed order, and returns the rebuilt object.
+ * Used twice: once to collect strings for translation, once to put the translated ones back.
+ * Code snippets, languages and answer indexes are deliberately left alone.
+ */
+function mapDeepDiveText(dd: TopicDeepDive, fn: (text: string) => string): TopicDeepDive {
+  const list = (items: string[] | undefined) => items?.map(fn);
+  return {
+    ...dd,
+    primer: dd.primer && {
+      whyItMatters: fn(dd.primer.whyItMatters),
+      prerequisites: dd.primer.prerequisites.map((p) => ({ term: fn(p.term), meaning: fn(p.meaning) })),
+      objectives: dd.primer.objectives.map(fn),
+    },
+    steps: dd.steps.map((s) => ({
+      ...s,
+      title: fn(s.title),
+      explanation: fn(s.explanation),
+      example: fn(s.example),
+      keyTakeaway: fn(s.keyTakeaway),
+      workedExample: s.workedExample?.map((w) => ({ label: fn(w.label), detail: fn(w.detail) })),
+      checkpoint: s.checkpoint && {
+        ...s.checkpoint,
+        question: fn(s.checkpoint.question),
+        options: s.checkpoint.options.map(fn),
+        explanation: fn(s.checkpoint.explanation),
+      },
+    })),
+    commonPitfalls: dd.commonPitfalls.map(fn),
+    misconceptions: dd.misconceptions?.map((m) => ({ myth: fn(m.myth), truth: fn(m.truth) })),
+    tradeoffs: dd.tradeoffs && { useWhen: list(dd.tradeoffs.useWhen) ?? [], avoidWhen: list(dd.tradeoffs.avoidWhen) ?? [] },
+    cheatSheet: dd.cheatSheet.map(fn),
+    explainItBack: dd.explainItBack && fn(dd.explainItBack),
+  };
+}
+
+/**
  * Translates an Adaptive Full Deep Dive (`steps[]`, `commonPitfalls[]`, `cheatSheet[]`)
  * into the active Comfort Language with in-memory caching.
  */
@@ -175,7 +215,6 @@ export function useDeepDiveTranslation(
 ) {
   const [translatedDeepDive, setTranslatedDeepDive] = useState<TopicDeepDive | undefined>(deepDive);
   const [translating, setTranslating] = useState(false);
-  const cacheRef = useRef<Map<string, TopicDeepDive>>(new Map());
 
   useEffect(() => {
     if (!deepDive) {
@@ -190,8 +229,8 @@ export function useDeepDiveTranslation(
       return;
     }
 
-    const cacheKey = `${targetLang}::dd::${deepDive.steps.length}::${deepDive.steps[0]?.title.slice(0, 35) || ''}`;
-    const cached = cacheRef.current.get(cacheKey);
+    const cacheKey = `${targetLang}::dd${deepDive.version ?? 1}::${deepDive.steps.length}::${deepDive.steps[0]?.title.slice(0, 35) || ''}::${deepDive.steps[0]?.explanation.slice(0, 30) || ''}`;
+    const cached = deepDiveCache.get(cacheKey);
     if (cached) {
       setTranslatedDeepDive(cached);
       setTranslating(false);
@@ -202,35 +241,18 @@ export function useDeepDiveTranslation(
     setTranslating(true);
 
     const payload: string[] = [];
-    deepDive.steps.forEach((s) => {
-      payload.push(s.title, s.explanation, s.example, s.keyTakeaway);
+    mapDeepDiveText(deepDive, (t) => {
+      payload.push(t);
+      return t;
     });
-    const pitfallsOffset = payload.length;
-    deepDive.commonPitfalls.forEach((p) => payload.push(p));
-    const cheatOffset = payload.length;
-    deepDive.cheatSheet.forEach((c) => payload.push(c));
 
     sarvamApi
       .translate(payload, targetLang, { sourceLang: 'en-IN', purpose: 'reading' })
       .then(({ translatedTexts }) => {
         if (cancelled) return;
-        const next: TopicDeepDive = {
-          steps: deepDive.steps.map((s, idx) => {
-            const base = idx * 4;
-            return {
-              ...s,
-              title: translatedTexts[base] || s.title,
-              explanation: translatedTexts[base + 1] || s.explanation,
-              example: translatedTexts[base + 2] || s.example,
-              keyTakeaway: translatedTexts[base + 3] || s.keyTakeaway,
-            };
-          }),
-          commonPitfalls: deepDive.commonPitfalls.map(
-            (p, idx) => translatedTexts[pitfallsOffset + idx] || p
-          ),
-          cheatSheet: deepDive.cheatSheet.map((c, idx) => translatedTexts[cheatOffset + idx] || c),
-        };
-        cacheRef.current.set(cacheKey, next);
+        let cursor = 0;
+        const next = mapDeepDiveText(deepDive, (t) => translatedTexts[cursor++] || t);
+        deepDiveCache.set(cacheKey, next);
         setTranslatedDeepDive(next);
       })
       .catch(() => {
@@ -255,7 +277,6 @@ export function useDeepDiveTranslation(
 export function useQuizTranslation(quiz: TopicQuiz | undefined, targetLang: SupportedLang) {
   const [translatedQuiz, setTranslatedQuiz] = useState<TopicQuiz | undefined>(quiz);
   const [translating, setTranslating] = useState(false);
-  const cacheRef = useRef<Map<string, TopicQuiz>>(new Map());
 
   useEffect(() => {
     if (!quiz) {
@@ -271,7 +292,7 @@ export function useQuizTranslation(quiz: TopicQuiz | undefined, targetLang: Supp
     }
 
     const cacheKey = `${targetLang}::quiz::${quiz.questions[0]?.scenario.slice(0, 40) || ''}`;
-    const cached = cacheRef.current.get(cacheKey);
+    const cached = quizCache.get(cacheKey);
     if (cached) {
       setTranslatedQuiz(cached);
       setTranslating(false);
@@ -312,7 +333,7 @@ export function useQuizTranslation(quiz: TopicQuiz | undefined, targetLang: Supp
           questions: nextQuestions,
           feynmanPrompt: translatedTexts[feynmanIdx] || quiz.feynmanPrompt,
         };
-        cacheRef.current.set(cacheKey, next);
+        quizCache.set(cacheKey, next);
         setTranslatedQuiz(next);
       })
       .catch(() => {

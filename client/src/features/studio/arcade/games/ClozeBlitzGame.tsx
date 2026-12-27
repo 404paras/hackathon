@@ -214,7 +214,8 @@ export function ClozeBlitzGame({ game, sfx, onFinish, onQuit }: ArcadeGameProps)
         <div className="font-mono text-[11px] font-extrabold uppercase text-[#555]">Word Bank</div>
         <div className="flex flex-wrap gap-2">
           {bankWords.map((word) => {
-            const isUsed = (usedCounts.get(word) ?? 0) > 0;
+            const capacity = Math.max(1, blanks.filter((b) => b.answer === word).length);
+            const isUsed = (usedCounts.get(word) ?? 0) >= capacity;
             return (
               <button
                 key={word}

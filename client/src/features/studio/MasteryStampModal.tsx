@@ -8,6 +8,7 @@ import {
   Flame,
   Home,
   Loader2,
+  RotateCcw,
   Sparkles,
   Unlock,
   Zap,
@@ -89,6 +90,7 @@ export function MasteryStampModal({
         spread: 75,
         origin: { y: 0.6 },
         colors: ['#FFE866', '#FF6B4A', '#A7F3D0', '#DDD6FE'],
+        disableForReducedMotion: true,
       });
     }
   }, [open, result?.passed]);
@@ -155,6 +157,13 @@ export function MasteryStampModal({
             <Home className="h-4 w-4" />
             {ui.backToHomeHub}
           </ArcadeButton>
+
+          {!result.passed && (
+            <ArcadeButton variant="coral" fullWidth onClick={onClose}>
+              <RotateCcw className="h-4 w-4" />
+              Review &amp; retry
+            </ArcadeButton>
+          )}
 
           {result.passed && nextTrackModule && (
             <ArcadeButton
@@ -306,7 +315,7 @@ export function MasteryStampModal({
         )}
 
         {/* Fallback Side Topics if no next track module */}
-        {!nextTrackModule && relatedTopics.length > 0 && (
+        {result.passed && !nextTrackModule && relatedTopics.length > 0 && (
           <div className="text-left rounded-xl border-2 border-[#111] bg-white p-3.5">
             <div className="font-mono text-[11px] font-extrabold uppercase text-[#555] mb-2">
               {ui.keepMomentum}

@@ -34,6 +34,8 @@ interface CompletedState {
   result: ArcadeGameResult;
   xpEarned: number;
   alreadyCleared: boolean;
+  /** The progress call failed, so any XP from this run was NOT saved. */
+  saveFailed: boolean;
 }
 
 /**
@@ -120,6 +122,7 @@ export function ArcadeFloorView({
 
     let xpEarned = 0;
     let alreadyCleared = wasAlreadyCleared;
+    let saveFailed = false;
 
     try {
       const resp = await progressApi.completeGame({
@@ -141,7 +144,8 @@ export function ArcadeFloorView({
         void refreshDashboard(user.id);
       }
     } catch {
-      // Non-fatal: still show result card even if network blips
+      // Non-fatal: still show the result card, but say the progress wasn't saved
+      saveFailed = true;
     }
 
     setCompleted({
@@ -150,6 +154,7 @@ export function ArcadeFloorView({
       result,
       xpEarned,
       alreadyCleared,
+      saveFailed,
     });
     setActiveGame(null);
   };
@@ -179,7 +184,9 @@ export function ArcadeFloorView({
         scoreText={completed.result.scoreText}
         xpEarned={completed.xpEarned}
         alreadyCleared={completed.alreadyCleared}
+        saveFailed={completed.saveFailed}
         explanations={completed.result.explanations}
+        onRetry={() => void handleLaunchCabinet(completed.format)}
         onPlayAnother={handleBackToFloor}
         onOpenQuiz={onOpenQuiz}
       />

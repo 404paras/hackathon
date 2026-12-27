@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { ArcadeButton } from '../../components/ui/ArcadeButton';
 import { ArcadeCard } from '../../components/ui/ArcadeCard';
 import { ArcadeModal } from '../../components/ui/ArcadeModal';
-import { StampSeal } from '../../components/ui/StampSeal';
 import { useApp } from '../../context/AppContext';
 import { topicApi } from '../../services/api/topicApi';
 import type { UserProgress, ZinePage } from '../../types';
 import { exportZinePng } from '../../utils/exportZinePng';
 import { ZinePageView } from '../studio/zine/ZinePageView';
+
+const SEAL_BG = ['bg-[#A7F3D0]', 'bg-[#FFE866]', 'bg-[#DDD6FE]', 'bg-[#FFE1D9]'];
 
 interface CollectionShelfProps {
   progress: UserProgress[];
@@ -101,23 +102,18 @@ export function CollectionShelf({
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3 place-items-center py-1">
+            <div className="flex flex-wrap gap-2.5 py-1">
               {mastered.map((item, idx) => (
-                <StampSeal
+                <button
                   key={item.id}
-                  title={item.topicTitle}
-                  xpEarned={item.xpEarned}
-                  mcqLabel={
-                    item.mcqScore !== null ? `${item.mcqScore}/${item.mcqTotal}` : undefined
-                  }
-                  voiceScore={item.voiceScore}
-                  zineCollected={Boolean(item.zineCollected)}
-                  index={idx}
-                  size="sm"
-                  onClick={() =>
-                    onSelectTopic(canonicalById.get(item.id)?.topicTitle ?? item.topicTitle)
-                  }
-                />
+                  type="button"
+                  title={`${item.topicTitle} · +${item.xpEarned} XP`}
+                  aria-label={item.topicTitle}
+                  onClick={() => onSelectTopic(canonicalById.get(item.id)?.topicTitle ?? item.topicTitle)}
+                  className={`flex h-16 w-16 items-center justify-center rounded-full border-[2.5px] border-dashed border-[#111] p-1.5 text-center font-display text-[10px] font-extrabold leading-tight cursor-pointer transition hover:scale-105 ${SEAL_BG[idx % SEAL_BG.length]}`}
+                >
+                  <span className="line-clamp-3">{item.topicTitle}</span>
+                </button>
               ))}
             </div>
           )
