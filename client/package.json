@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "docs:dev": "vite --config vite.docs.config.ts",
+    "docs:build": "tsc --project ../docs/site/tsconfig.json && vite build --config vite.docs.config.ts",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
