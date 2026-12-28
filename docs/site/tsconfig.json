@@ -1,0 +1,12 @@
+{
+  "extends": "../../client/tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "react": ["../../client/node_modules/@types/react"],
+      "react/jsx-runtime": ["../../client/node_modules/@types/react/jsx-runtime"],
+      "react-dom/client": ["../../client/node_modules/@types/react-dom/client"]
+    }
+  },
+  "include": ["src"]
+}

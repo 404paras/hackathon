@@ -4,6 +4,10 @@
   "private": true,
   "description": "BrainArcade — AI-native creative learning arcade powered by Sarvam AI (Resolution 04: Learn a New Skill)",
   "scripts": {
+    "docs:dev": "npm run docs:dev --prefix client",
+    "docs:build": "npm run docs:build --prefix client",
+    "docs:test": "node --test docs/site/tests/*.test.mjs",
+    "docs:smoke": "node --test docs/site/tests/browser.smoke.mjs",
     "dev": "concurrently -n SERVER,CLIENT -c yellow,cyan \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
     "dev:server": "npm run dev --prefix server",
     "dev:client": "npm run dev --prefix client",
