@@ -16,6 +16,7 @@ import type {
   SupportedLang,
   TutorModelId,
 } from '../../types/domain.js';
+import { AppError } from '../../utils/AppError.js';
 import { sanitizeDeepDive } from './deepDiveSanitizer.js';
 import { extractJson } from '../../utils/jsonExtractor.js';
 import { toSlug } from '../../utils/slug.js';
@@ -599,6 +600,114 @@ export class SarvamCurriculumProvider implements ICurriculumProvider {
       feedback: raw.feedback || 'Solid conceptual explanation!',
       strength: raw.strength || 'Clear intuition in your own words.',
       missingPoint: raw.missingPoint || 'Keep practicing with real-world examples!',
+    };
+  }
+
+  async canonicalizeTopicTitle(
+    queryText: string,
+    context?: { rawQuery?: string; nativeText?: string; detectedLang?: string }
+  ): Promise<string> {
+    const cleaned = queryText.trim().slice(0, 220);
+    if (!cleaned) return '';
+
+    const originalLine =
+      context?.nativeText && context.nativeText !== cleaned
+        ? `\nOriginal query (${context.detectedLang || 'Indic'}): "${context.nativeText.replace(/"/g, '\\"')}"`
+        : '';
+
+    const raw = await this.requestJson<{ title?: string }>(
+      `Convert this learner search query into a crisp canonical English educational topic title (1 to 5 words, Title Case, no trailing punctuation).
+Rules:
+- Strip filler words like "Understanding", "What is", "How does", "Explain", "Introduction to".
+- If the original query is a phonetic English technical/academic term written in an Indian script (e.g., Tamil "ரிகர்ஷன்" = "Recursion", Hindi "हैशिंग" = "Hashing"), map it to the standard English term rather than a literal transliteration.
+English translation: "${cleaned.replace(/"/g, '\\"')}"${originalLine}
+Return ONLY JSON: { "title": "Canonical Topic Title" }`,
+      'topic title canonicalization',
+      80,
+      15
+    );
+
+    const title = String(raw.title || '').trim().replace(/[.?!]+$/, '').slice(0, 90);
+    return title || cleaned;
+  }
+
+  async generateLearningPathFromNotes(params: {
+    notesText: string;
+    sourceFilename: string;
+    level: SkillLevel;
+    preferredLang: SupportedLang;
+  }): Promise<ILearningPath> {
+    const raw = await this.requestJson<{
+      title?: string;
+      description?: string;
+      completionCriteria?: string;
+      modules?: Array<{ title?: string; summary?: string; estimatedMinutes?: number }>;
+    }>(
+      promptTemplates.learningPathFromNotes({
+        notesText: params.notesText,
+        sourceFilename: params.sourceFilename,
+        level: params.level,
+      }),
+      'notes-to-learning-path generation',
+      1100
+    );
+
+    const seen = new Set<string>();
+    const modules = (Array.isArray(raw.modules) ? raw.modules : [])
+      .map((m) => {
+        const title = String(m?.title || '').trim().slice(0, 80);
+        if (!title) return null;
+        const slug = toSlug(title);
+        if (!slug || seen.has(slug)) return null;
+        seen.add(slug);
+        const mins = Math.max(3, Math.min(12, Number(m?.estimatedMinutes) || 5));
+        return {
+          order: 0,
+          slug,
+          title,
+          summary: String(
+            m?.summary || `Master the key concept of ${title} from your notes.`
+          )
+            .trim()
+            .slice(0, 140),
+          estimatedMinutes: mins,
+        };
+      })
+      .filter((m): m is NonNullable<typeof m> => m !== null)
+      .slice(0, 6)
+      .map((m, idx) => ({ ...m, order: idx + 1 }));
+
+    if (modules.length < 2) {
+      throw new AppError(
+        'Could not extract distinct study concepts from those notes. Try uploading a fuller page of notes.',
+        422,
+        'NOTES_INSUFFICIENT_CONCEPTS'
+      );
+    }
+
+    const baseName = params.sourceFilename.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+    const title = (raw.title || (baseName ? `${baseName} Study Track` : 'My Notes Study Track'))
+      .trim()
+      .slice(0, 80);
+    const salt = Date.now().toString(36).slice(-4);
+    const estimatedMinutes = modules.reduce((acc, m) => acc + m.estimatedMinutes, 0);
+
+    return {
+      id: `notes-${toSlug(title)}-${salt}`,
+      title,
+      focusTag: 'From Your Notes',
+      description: (
+        raw.description ||
+        `A personalized ${modules.length}-module study track distilled from your uploaded notes (${params.sourceFilename}).`
+      ).trim(),
+      completionCriteria: (
+        raw.completionCriteria ||
+        `Master all ${modules.length} modules from your notes (2/3 MCQ or Voice Teach-Back) to complete this track.`
+      ).trim(),
+      estimatedMinutes,
+      recommended: false,
+      modules,
+      generatedAt: new Date().toISOString(),
     };
   }
 }

@@ -6,7 +6,11 @@ import { requireAuth } from '../middleware/sessionAuth.js';
 import { validateBody } from '../middleware/validate.js';
 import { AppError } from '../utils/AppError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
-import { translateRequestSchema, ttsRequestSchema } from '../validators/sarvamValidators.js';
+import {
+  translateRequestSchema,
+  ttsRequestSchema,
+  understandQueryRequestSchema,
+} from '../validators/sarvamValidators.js';
 
 const ALLOWED_AUDIO_MIMES = new Set([
   'audio/webm',
@@ -67,6 +71,12 @@ export function createSarvamRoutes(controller: SarvamController): Router {
     requireAuth,
     validateBody(translateRequestSchema),
     asyncHandler(controller.translate)
+  );
+  router.post(
+    '/understand-query',
+    requireAuth,
+    validateBody(understandQueryRequestSchema),
+    asyncHandler(controller.understandQuery)
   );
   router.post('/stt-topic', requireAuth, upload.single('audio'), asyncHandler(controller.sttTopic));
   router.post('/stt-grade', requireAuth, upload.single('audio'), asyncHandler(controller.sttGrade));

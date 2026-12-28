@@ -14,6 +14,10 @@ export const supportedLangEnum = z.enum([
   'bn-IN',
   'mr-IN',
   'kn-IN',
+  'gu-IN',
+  'ml-IN',
+  'pa-IN',
+  'od-IN',
 ]);
 
 export const onboardSchema = z.object({

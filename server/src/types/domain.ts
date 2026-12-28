@@ -13,7 +13,11 @@ export type SupportedLang =
   | 'te-IN'
   | 'bn-IN'
   | 'mr-IN'
-  | 'kn-IN';
+  | 'kn-IN'
+  | 'gu-IN'
+  | 'ml-IN'
+  | 'pa-IN'
+  | 'od-IN';
 
 export type LearningStyle = 'eli12' | 'practical' | 'interview';
 
@@ -350,4 +354,14 @@ export interface IVoiceGradeResult {
   feedback: string;
   strength: string;
   missingPoint: string;
+}
+
+/** Multilingual topic query resolution output (Language ID + Transliterate + Mayura + 105B). */
+export interface IQueryUnderstandingResult {
+  canonicalTitle: string;
+  detectedLang: string;
+  script: string;
+  nativeText: string;
+  rawQuery: string;
+  wasTransformed: boolean;
 }

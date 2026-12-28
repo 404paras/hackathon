@@ -8,14 +8,71 @@ import { getSarvamClient, mapSarvamError } from './sarvamClient.js';
 /**
  * Sarvam Translation adapter implementing `ITranslationProvider` (SRP + OCP).
  * - Uses `mayura:v1` with `classic-colloquial` + `fully-native` (for reading) or
- *   `spoken-form-in-native` (for TTS audio scripts) across all 6 native Indian languages
- *   (`hi-IN`, `bn-IN`, `ta-IN`, `te-IN`, `mr-IN`, `kn-IN`) so output is 100% fluent native script
- *   instead of half-English code-mixed text.
+ *   `spoken-form-in-native` (for TTS audio scripts) across all 10 native Indian languages
+ *   (`hi-IN`, `bn-IN`, `ta-IN`, `te-IN`, `mr-IN`, `kn-IN`, `gu-IN`, `ml-IN`, `pa-IN`, `od-IN`)
+ *   so output is 100% fluent native script instead of half-English code-mixed text.
  * - Uses `sarvam-105b` (`reasoning_effort: "none"`) whenever Hinglish is the source or target.
  */
 export class SarvamTranslationProvider implements ITranslationProvider {
   // Per-string cache: briefs/deep dives repeat across learners and re-opens. Keyed by language pair + script style.
   private readonly cache = new BoundedCache<string>(4000);
+  private readonly lidCache = new BoundedCache<{ languageCode: string; scriptCode: string }>(1000);
+  private readonly translitCache = new BoundedCache<string>(1000);
+
+  async identifyLanguage(input: string): Promise<{ languageCode: string; scriptCode: string }> {
+    const trimmed = input.trim().slice(0, 500);
+    if (!trimmed) return { languageCode: 'en-IN', scriptCode: 'Latn' };
+
+    const key = trimmed.toLowerCase();
+    const hit = this.lidCache.get(key);
+    if (hit) return hit;
+
+    try {
+      const client = getSarvamClient();
+      const resp = await client.text.identifyLanguage(
+        { input: trimmed },
+        { timeoutInSeconds: 12, maxRetries: 1 }
+      );
+      const result = {
+        languageCode: resp.language_code || 'en-IN',
+        scriptCode: resp.script_code || 'Latn',
+      };
+      this.lidCache.set(key, result);
+      return result;
+    } catch (err) {
+      throw mapSarvamError(err, 'Sarvam language identification');
+    }
+  }
+
+  async transliterate(
+    input: string,
+    sourceLang: string,
+    targetLang: string
+  ): Promise<string> {
+    const trimmed = input.trim().slice(0, 500);
+    if (!trimmed || sourceLang === targetLang) return trimmed;
+
+    const key = `${sourceLang}>${targetLang}:${trimmed.toLowerCase()}`;
+    const hit = this.translitCache.get(key);
+    if (hit) return hit;
+
+    try {
+      const client = getSarvamClient();
+      const resp = await client.text.transliterate(
+        {
+          input: trimmed,
+          source_language_code: sourceLang as never,
+          target_language_code: targetLang as never,
+        },
+        { timeoutInSeconds: 12, maxRetries: 1 }
+      );
+      const output = (resp.transliterated_text || trimmed).trim();
+      if (resp.transliterated_text) this.translitCache.set(key, output);
+      return output;
+    } catch (err) {
+      throw mapSarvamError(err, `Sarvam transliteration (${sourceLang} -> ${targetLang})`);
+    }
+  }
 
   async translateTexts(
     texts: string[],

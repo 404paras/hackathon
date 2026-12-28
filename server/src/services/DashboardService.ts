@@ -1,4 +1,7 @@
-import type { ICurriculumProvider } from '../integrations/sarvam/interfaces.js';
+import type {
+  ICurriculumProvider,
+  IDocumentProvider,
+} from '../integrations/sarvam/interfaces.js';
 import type { IProgressRepository, IUserRepository } from '../repositories/interfaces.js';
 import type {
   IDashboardData,
@@ -8,6 +11,7 @@ import type {
   ISkillMapEdge,
   ISkillMapNode,
   IUserProgress,
+  SupportedLang,
 } from '../types/domain.js';
 import { AppError } from '../utils/AppError.js';
 import { toSlug } from '../utils/slug.js';
@@ -217,8 +221,69 @@ export class DashboardService {
     private readonly userRepo: IUserRepository,
     private readonly progressRepo: IProgressRepository,
     private readonly topicService: TopicService,
-    private readonly curriculumProvider: ICurriculumProvider
+    private readonly curriculumProvider: ICurriculumProvider,
+    private readonly documentProvider?: IDocumentProvider
   ) {}
+
+  async createLearningPathFromNotes(params: {
+    userId: string;
+    buffer: Buffer;
+    filename: string;
+    mimeType: string;
+    language?: SupportedLang;
+    contentType?: 'handwritten' | 'mixed' | 'printed';
+  }): Promise<{
+    path: ILearningPath;
+    dashboard: IDashboardData;
+    pageCount: number;
+    charCount: number;
+  }> {
+    if (!this.documentProvider) {
+      throw new AppError(
+        'Document parsing is temporarily unavailable.',
+        503,
+        'AI_SERVICE_UNAVAILABLE'
+      );
+    }
+
+    const user = await this.userRepo.findById(params.userId);
+    if (!user) throw new AppError('User profile not found.', 404, 'USER_NOT_FOUND');
+
+    const extracted = await this.documentProvider.extractText({
+      buffer: params.buffer,
+      filename: params.filename,
+      mimeType: params.mimeType,
+      language: params.language ?? user.preferredLang,
+      contentType: params.contentType ?? 'mixed',
+    });
+
+    const newPath = await this.curriculumProvider.generateLearningPathFromNotes({
+      notesText: extracted.text,
+      sourceFilename: params.filename,
+      level: user.level,
+      preferredLang: user.preferredLang,
+    });
+
+    const existingPaths = Array.isArray(user.learningPaths)
+      ? user.learningPaths.filter((p) => p && Array.isArray(p.modules) && p.modules.length > 0)
+      : [];
+
+    const nextPaths = [newPath, ...existingPaths].slice(0, 12);
+
+    await this.userRepo.updateById(user.id, {
+      learningPaths: nextPaths,
+      activeLearningPathId: newPath.id,
+      learningPath: newPath,
+    });
+
+    const dashboard = await this.getDashboard(user.id);
+    return {
+      path: newPath,
+      dashboard,
+      pageCount: extracted.pageCount,
+      charCount: extracted.text.length,
+    };
+  }
 
   /**
    * Forces generation of 3 brand-new preference-matched Learning Paths (avoiding prior titles),

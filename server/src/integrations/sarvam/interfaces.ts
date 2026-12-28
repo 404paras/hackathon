@@ -40,6 +40,13 @@ export interface ICurriculumProvider {
     excludeTitles?: string[];
   }): Promise<ILearningPath[]>;
 
+  generateLearningPathFromNotes(params: {
+    notesText: string;
+    sourceFilename: string;
+    level: SkillLevel;
+    preferredLang: SupportedLang;
+  }): Promise<ILearningPath>;
+
   generateTopicBrief(params: {
     topicTitle: string;
     fieldOfStudy: string;
@@ -91,6 +98,11 @@ export interface ICurriculumProvider {
     transcript: string;
     detectedLanguage: string;
   }): Promise<IVoiceGradeResult>;
+
+  canonicalizeTopicTitle(
+    queryText: string,
+    context?: { rawQuery?: string; nativeText?: string; detectedLang?: string }
+  ): Promise<string>;
 }
 
 /**
@@ -109,8 +121,26 @@ export interface ISpeechProvider {
 }
 
 /**
- * AI contract for Indian language & Hinglish translation (ISP).
+ * Extracted document text produced by Sarvam Vision / Document Intelligence.
  */
+export interface IDocumentExtractResult {
+  text: string;
+  pageCount: number;
+  jobId: string;
+}
+
+/**
+ * AI contract for PDF/photo notes digitization via Sarvam Vision / DocAI (ISP).
+ */
+export interface IDocumentProvider {
+  extractText(params: {
+    buffer: Buffer;
+    filename: string;
+    mimeType: string;
+    language?: SupportedLang;
+    contentType?: 'handwritten' | 'mixed' | 'printed';
+  }): Promise<IDocumentExtractResult>;
+}
 export interface ITranslationProvider {
   translateTexts(
     texts: string[],
@@ -120,4 +150,15 @@ export interface ITranslationProvider {
       purpose?: 'reading' | 'audio';
     }
   ): Promise<string[]>;
+
+  identifyLanguage(input: string): Promise<{
+    languageCode: string;
+    scriptCode: string;
+  }>;
+
+  transliterate(
+    input: string,
+    sourceLang: string,
+    targetLang: string
+  ): Promise<string>;
 }

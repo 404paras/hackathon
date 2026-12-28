@@ -1,7 +1,14 @@
-import type { SupportedLang, VoiceGradeResult } from '../../types';
+import type { QueryUnderstandingResult, SupportedLang, VoiceGradeResult } from '../../types';
 import { apiRequest } from './httpClient';
 
 export const sarvamApi = {
+  understandQuery(query: string) {
+    return apiRequest<QueryUnderstandingResult>('/api/sarvam/understand-query', {
+      method: 'POST',
+      body: JSON.stringify({ query }),
+    });
+  },
+
   synthesizeAudio(text: string, languageCode: SupportedLang) {
     return apiRequest<{ audioBase64: string; mimeType: string }>('/api/sarvam/tts', {
       method: 'POST',
@@ -29,7 +36,11 @@ export const sarvamApi = {
     const ext = audioBlob.type.includes('mp4') ? 'm4a' : 'webm';
     const form = new FormData();
     form.append('audio', audioBlob, `topic-search.${ext}`);
-    return apiRequest<{ transcript: string; languageCode: string }>('/api/sarvam/stt-topic', {
+    return apiRequest<{
+      transcript: string;
+      languageCode: string;
+      understanding?: QueryUnderstandingResult;
+    }>('/api/sarvam/stt-topic', {
       method: 'POST',
       body: form,
     });

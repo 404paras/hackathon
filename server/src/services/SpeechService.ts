@@ -5,17 +5,19 @@ import type {
 } from '../integrations/sarvam/interfaces.js';
 import { createHash } from 'node:crypto';
 import { BoundedCache } from '../utils/boundedCache.js';
-import type { IVoiceGradeResult, SupportedLang } from '../types/domain.js';
+import type { IQueryUnderstandingResult, IVoiceGradeResult, SupportedLang } from '../types/domain.js';
+import type { QueryUnderstandingService } from './QueryUnderstandingService.js';
 
 /**
  * Coordinates Sarvam speech synthesis (Bulbul), speech recognition (Saaras),
- * conceptual voice grading, and multilingual translation (Mayura) (SRP + DIP).
+ * conceptual voice grading, multilingual translation (Mayura), and query understanding (SRP + DIP).
  */
 export class SpeechService {
   constructor(
     private readonly speechAI: ISpeechProvider,
     private readonly translationAI: ITranslationProvider,
-    private readonly curriculumAI: ICurriculumProvider
+    private readonly curriculumAI: ICurriculumProvider,
+    private readonly queryUnderstanding?: QueryUnderstandingService
   ) {}
 
   // Narration is identical for every learner of a topic. Base64 mp3s are big, so keep this small.
@@ -31,7 +33,31 @@ export class SpeechService {
   }
 
   async transcribeTopicSearch(audioBuffer: Buffer, filename: string, mimeType: string) {
-    return this.speechAI.transcribeAudio(audioBuffer, filename, mimeType);
+    const transcribed = await this.speechAI.transcribeAudio(audioBuffer, filename, mimeType);
+    if (!transcribed.transcript.trim() || !this.queryUnderstanding) {
+      return transcribed;
+    }
+    const understanding = await this.queryUnderstanding.resolve(transcribed.transcript, {
+      hintLang: transcribed.languageCode,
+    });
+    return {
+      ...transcribed,
+      understanding,
+    };
+  }
+
+  async understandQuery(query: string): Promise<IQueryUnderstandingResult> {
+    if (!this.queryUnderstanding) {
+      return {
+        canonicalTitle: query.trim(),
+        detectedLang: 'en-IN',
+        script: 'Latn',
+        nativeText: query.trim(),
+        rawQuery: query.trim(),
+        wasTransformed: false,
+      };
+    }
+    return this.queryUnderstanding.resolve(query);
   }
 
   async transcribeAndGradeFeynman(params: {

@@ -141,6 +141,34 @@ export const LANGUAGE_CONFIG: Record<SupportedLang, LanguageMeta> = {
     ttsLanguageCode: 'kn-IN',
     translateStrategy: 'mayura',
   },
+  'gu-IN': {
+    code: 'gu-IN',
+    label: 'Gujarati',
+    nativeLabel: 'ગુજરાતી',
+    ttsLanguageCode: 'gu-IN',
+    translateStrategy: 'mayura',
+  },
+  'ml-IN': {
+    code: 'ml-IN',
+    label: 'Malayalam',
+    nativeLabel: 'മലയാളം',
+    ttsLanguageCode: 'ml-IN',
+    translateStrategy: 'mayura',
+  },
+  'pa-IN': {
+    code: 'pa-IN',
+    label: 'Punjabi',
+    nativeLabel: 'ਪੰਜਾਬੀ',
+    ttsLanguageCode: 'pa-IN',
+    translateStrategy: 'mayura',
+  },
+  'od-IN': {
+    code: 'od-IN',
+    label: 'Odia',
+    nativeLabel: 'ଓଡ଼ିଆ',
+    ttsLanguageCode: 'od-IN',
+    translateStrategy: 'mayura',
+  },
 };
 
 /**
