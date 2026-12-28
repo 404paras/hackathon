@@ -1,4 +1,4 @@
-import { Mic, Search, Square } from 'lucide-react';
+import { FileUp, Mic, Search, Square } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { ArcadeBadge } from '../../components/ui/ArcadeBadge';
 import { ArcadeButton } from '../../components/ui/ArcadeButton';
@@ -17,6 +17,7 @@ import { lastTopicKey, readStored, type LastTopic } from '../../utils/studyProgr
 import { CollectionShelf } from './CollectionShelf';
 import { MemoryCheckCard, pickMemoryCheck } from './MemoryCheckCard';
 import { NextActionHero } from './NextActionHero';
+import { NotesUploadModal } from './NotesUploadModal';
 import { PathTrail } from './PathTrail';
 
 const STUDIO_TABS: readonly StudioTab[] = ['brief', 'deepDive', 'arcade', 'quiz'];
@@ -36,8 +37,17 @@ export function HomeHubPage({
   onOpenExplorePaths,
   onOpenPathDetail,
 }: HomeHubPageProps) {
-  const { user, dashboard, refreshDashboard, setSessionUser, showToast } = useApp();
+  const {
+    user,
+    dashboard,
+    refreshDashboard,
+    setSessionUser,
+    setLastQueryUnderstanding,
+    showToast,
+  } = useApp();
   const [query, setQuery] = useState('');
+  const [resolvingQuery, setResolvingQuery] = useState(false);
+  const [notesModalOpen, setNotesModalOpen] = useState(false);
   const [shuffling, setShuffling] = useState(false);
   const [transcribingVoice, setTranscribingVoice] = useState(false);
   const [resettingDemo, setResettingDemo] = useState(false);
@@ -46,11 +56,19 @@ export function HomeHubPage({
   const voice = useVoiceRecorder(async (blob) => {
     try {
       setTranscribingVoice(true);
-      const { transcript } = await sarvamApi.transcribeTopic(blob);
-      if (transcript.trim()) {
-        setQuery(transcript.trim());
-        showToast(`Heard: "${transcript.trim()}" — opening brief!`, 'success');
-        onOpenTopic(transcript.trim());
+      const { transcript, understanding } = await sarvamApi.transcribeTopic(blob);
+      const trimmed = transcript.trim();
+      if (trimmed) {
+        setQuery(trimmed);
+        const targetTitle = understanding?.canonicalTitle?.trim() || trimmed;
+        setLastQueryUnderstanding(understanding?.wasTransformed ? understanding : null);
+        showToast(
+          understanding?.wasTransformed
+            ? `Heard "${trimmed}" → opening ${targetTitle}!`
+            : `Heard: "${trimmed}" — opening brief!`,
+          'success'
+        );
+        onOpenTopic(targetTitle);
       } else {
         showToast('Could not hear a topic. Try speaking again.', 'error');
       }
@@ -92,10 +110,21 @@ export function HomeHubPage({
   const memoryShown =
     memory && (displayDashboard.progress.find((p) => p.id === memory.p.id)?.topicTitle ?? memory.p.topicTitle);
 
-  const handleSearchSubmit = (e: FormEvent) => {
+  const handleSearchSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!query.trim()) return;
-    onOpenTopic(query.trim());
+    const trimmed = query.trim();
+    if (!trimmed || resolvingQuery) return;
+    try {
+      setResolvingQuery(true);
+      const understanding = await sarvamApi.understandQuery(trimmed);
+      setLastQueryUnderstanding(understanding.wasTransformed ? understanding : null);
+      onOpenTopic(understanding.canonicalTitle || trimmed);
+    } catch {
+      setLastQueryUnderstanding(null);
+      onOpenTopic(trimmed);
+    } finally {
+      setResolvingQuery(false);
+    }
   };
 
   const handleShuffleSpark = async () => {
@@ -196,11 +225,44 @@ export function HomeHubPage({
               )}
             </ArcadeButton>
 
-            <ArcadeButton type="submit" variant="ink" className="flex-1 sm:flex-none !py-2.5">
-              {ui.learnIt}
+            <ArcadeButton
+              type="button"
+              variant="mint"
+              onClick={() => setNotesModalOpen(true)}
+              aria-label="Study My Notes (PDF or Photo)"
+              title="Upload a PDF or photo of your notes to build a custom Learning Path"
+              className="shrink-0 !py-2.5"
+            >
+              <FileUp className="h-4 w-4" />
+              <span className="hidden sm:inline">Notes</span>
+            </ArcadeButton>
+
+            <ArcadeButton
+              type="submit"
+              variant="ink"
+              disabled={resolvingQuery}
+              className="flex-1 sm:flex-none !py-2.5"
+            >
+              {resolvingQuery ? ui.sparking : ui.learnIt}
             </ArcadeButton>
           </div>
         </form>
+
+        <NotesUploadModal
+          open={notesModalOpen}
+          defaultLang={activeLang}
+          onClose={() => setNotesModalOpen(false)}
+          onCreated={(res) => {
+            setNotesModalOpen(false);
+            setSessionUser(res.dashboard.user);
+            void refreshDashboard(res.dashboard.user.id);
+            showToast(
+              `Created "${res.path.title}" (${res.path.modules.length} modules) from ${res.pageCount} page${res.pageCount === 1 ? '' : 's'}!`,
+              'success'
+            );
+            onOpenPathDetail(res.path.id);
+          }}
+        />
 
         {voice.error && <p className="text-xs font-bold text-[#B91C1C]">{voice.error}</p>}
       </div>

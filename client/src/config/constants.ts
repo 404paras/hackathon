@@ -153,6 +153,10 @@ export const LANGUAGES: LanguageOption[] = [
   { code: 'bn-IN', label: 'বাংলা (Bengali)', shortLabel: 'বাংলা', poweredBy: 'Sarvam Mayura' },
   { code: 'mr-IN', label: 'मराठी (Marathi)', shortLabel: 'मराठी', poweredBy: 'Sarvam Mayura' },
   { code: 'kn-IN', label: 'ಕನ್ನಡ (Kannada)', shortLabel: 'ಕನ್ನಡ', poweredBy: 'Sarvam Mayura' },
+  { code: 'gu-IN', label: 'ગુજરાતી (Gujarati)', shortLabel: 'ગુજરાતી', poweredBy: 'Sarvam Mayura' },
+  { code: 'ml-IN', label: 'മലയാളം (Malayalam)', shortLabel: 'മലയാളം', poweredBy: 'Sarvam Mayura' },
+  { code: 'pa-IN', label: 'ਪੰਜਾਬੀ (Punjabi)', shortLabel: 'ਪੰਜਾਬੀ', poweredBy: 'Sarvam Mayura' },
+  { code: 'od-IN', label: 'ଓଡ଼ିଆ (Odia)', shortLabel: 'ଓଡ଼ିଆ', poweredBy: 'Sarvam Mayura' },
 ];
 
 export const FIELD_PRESETS = [

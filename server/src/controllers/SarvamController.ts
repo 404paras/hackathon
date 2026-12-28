@@ -20,6 +20,11 @@ export class SarvamController {
     res.status(200).json(result);
   };
 
+  understandQuery = async (req: Request, res: Response): Promise<void> => {
+    const result = await this.speechService.understandQuery(req.body.query);
+    res.status(200).json(result);
+  };
+
   sttTopic = async (req: Request, res: Response): Promise<void> => {
     if (!req.file) {
       throw new AppError('Audio file is required.', 400, 'AUDIO_MISSING');

@@ -1,5 +1,6 @@
 import { MotionConfig } from 'framer-motion';
-import { lazy, Suspense } from 'react';
+import { Loader2 } from 'lucide-react';
+import { lazy, Suspense, useEffect } from 'react';
 import { LoadingBlock } from './components/ui/LoadingBlock';
 import { AppProvider, useApp } from './context/AppContext';
 import { ExplorePathsPage } from './features/dashboard/ExplorePathsPage';
@@ -8,6 +9,7 @@ import { LearningPathDetailPage } from './features/dashboard/LearningPathDetailP
 import { Navbar } from './features/layout/Navbar';
 import { OnboardingPage } from './features/onboarding/OnboardingPage';
 import { useAppRouter } from './hooks/useAppRouter';
+import { useServerWarmup } from './hooks/useServerWarmup';
 
 // Studio and Settings are the heaviest screens and aren't needed for the first paint.
 const TopicStudioPage = lazy(() =>
@@ -18,7 +20,8 @@ const SettingsPage = lazy(() =>
 );
 
 function BrainArcadeShell() {
-  const { user, hydrating } = useApp();
+  const { user, hydrating, rehydrateSession } = useApp();
+  const warmup = useServerWarmup();
   const {
     route,
     canGoBack,
@@ -30,10 +33,29 @@ function BrainArcadeShell() {
     goBack,
   } = useAppRouter();
 
+  // If initial boot happened while Render was cold-starting, re-hydrate once the server wakes up.
+  useEffect(() => {
+    if (warmup.recoveredFromColdStart && !user) {
+      void rehydrateSession();
+    }
+  }, [warmup.recoveredFromColdStart, user, rehydrateSession]);
+
   if (hydrating) {
     return (
       <div className="min-h-dvh flex items-center justify-center p-4">
-        <div className="w-full max-w-md">
+        <div className="w-full max-w-md space-y-3">
+          {warmup.waking && (
+            <div
+              role="status"
+              className="flex items-center justify-center gap-2 rounded-2xl border-[2.5px] border-[#111] bg-[#FFE866] px-4 py-2.5 text-center font-mono text-xs font-extrabold shadow-[3px_3px_0_#111]"
+            >
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+              <span>
+                Waking up the server (free tier) — ~30s…
+                {warmup.elapsedSec > 0 ? ` (${warmup.elapsedSec}s)` : ''}
+              </span>
+            </div>
+          )}
           <LoadingBlock
             title="Booting BrainArcade..."
             subtitle="Restoring your learning streak and stamp book."
@@ -52,6 +74,21 @@ function BrainArcadeShell() {
         onGoHome={() => goHome()}
         onOpenSettings={goSettings}
       />
+
+      {warmup.waking && (
+        <div
+          role="status"
+          className="border-b-[2.5px] border-[#111] bg-[#FFE866] px-4 py-2.5 text-center"
+        >
+          <div className="mx-auto flex max-w-6xl items-center justify-center gap-2 font-mono text-xs font-extrabold text-[#111]">
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+            <span>
+              Waking up the server (free tier) — ~30s…
+              {warmup.elapsedSec > 0 ? ` (${warmup.elapsedSec}s)` : ''}
+            </span>
+          </div>
+        </div>
+      )}
 
       <div className="flex-1">
         <Suspense

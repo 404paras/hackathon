@@ -1,9 +1,9 @@
-import { ArrowLeft, Check, MessageCircleQuestion } from 'lucide-react';
+import { ArrowLeft, Check, Languages, MessageCircleQuestion, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArcadeButton } from '../../components/ui/ArcadeButton';
 import { ErrorBlock } from '../../components/ui/ErrorBlock';
 import { LoadingBlock } from '../../components/ui/LoadingBlock';
-import type { McqCountOption } from '../../config/constants';
+import { LANGUAGES, type McqCountOption } from '../../config/constants';
 import { getUi } from '../../config/i18n';
 import { useApp } from '../../context/AppContext';
 import type { StudioTab } from '../../hooks/useAppRouter';
@@ -65,7 +65,16 @@ export function TopicStudioPage({
   onBackHome,
   onOpenTopic,
 }: TopicStudioPageProps) {
-  const { user, defaultMcqCount, refreshDashboard, setSessionUser, showToast } = useApp();
+  const {
+    user,
+    defaultMcqCount,
+    lastQueryUnderstanding,
+    setLastQueryUnderstanding,
+    changeLanguage,
+    refreshDashboard,
+    setSessionUser,
+    showToast,
+  } = useApp();
 
   const setTab = onChangeTab;
   const [style, setStyle] = useState<LearningStyle>('practical');
@@ -390,6 +399,18 @@ export function TopicStudioPage({
     },
   ];
 
+  const activeUnderstanding =
+    lastQueryUnderstanding &&
+    lastQueryUnderstanding.wasTransformed &&
+    lastQueryUnderstanding.canonicalTitle.trim().toLowerCase() === topicTitle.trim().toLowerCase()
+      ? lastQueryUnderstanding
+      : null;
+  const detectedLangMeta = activeUnderstanding
+    ? LANGUAGES.find((l) => l.code === activeUnderstanding.detectedLang)
+    : undefined;
+  const canSuggestLangSwitch =
+    Boolean(detectedLangMeta) && detectedLangMeta!.code !== user.preferredLang;
+
   return (
     <main className="mx-auto max-w-4xl px-3 py-5 sm:px-5 sm:py-8 space-y-5">
       {/* Top Studio Bar: Back + Responsive Tabs + Tutor Button */}
@@ -408,6 +429,54 @@ export function TopicStudioPage({
           {ui.askWaitWhy}
         </ArcadeButton>
       </div>
+
+      {/* Multilingual query understanding confirmation chip (opt-in language switch) */}
+      {activeUnderstanding && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border-[2.5px] border-[#111] bg-[#A7F3D0] px-3.5 py-2.5 shadow-[3px_3px_0_#111]"
+        >
+          <div className="flex flex-wrap items-center gap-1.5 text-xs sm:text-sm font-bold text-[#111]">
+            <Languages className="h-4 w-4 shrink-0" />
+            <span className="font-mono text-[11px] uppercase tracking-wider">Understood as:</span>
+            <span className="rounded-lg border border-[#111] bg-white px-2 py-0.5">
+              {activeUnderstanding.nativeText}
+            </span>
+            <span aria-hidden="true">→</span>
+            <span className="underline decoration-2 underline-offset-2">
+              {activeUnderstanding.canonicalTitle}
+            </span>
+            {detectedLangMeta && (
+              <span className="font-mono text-[11px] text-[#333]">
+                · {detectedLangMeta.label}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {canSuggestLangSwitch && detectedLangMeta && (
+              <button
+                type="button"
+                onClick={() => {
+                  void changeLanguage(detectedLangMeta.code);
+                  setLastQueryUnderstanding(null);
+                }}
+                className="min-h-[36px] rounded-xl border-2 border-[#111] bg-[#FFE866] px-3 py-1 font-display text-xs font-extrabold shadow-[2px_2px_0_#111] cursor-pointer hover:bg-[#ffdf38] active:translate-y-0.5"
+              >
+                Learn in {detectedLangMeta.label}?
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setLastQueryUnderstanding(null)}
+              aria-label="Dismiss query understanding banner"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border-2 border-[#111] bg-white cursor-pointer hover:bg-[#FFFDF5]"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Journey bar: numbered stages with completion marks + a Next hint (2x2 on phones, 4-col from sm) */}
       <nav

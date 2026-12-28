@@ -391,4 +391,43 @@ Return ONLY valid JSON with these exact keys:
 }
 Score must be a number between 0 and 10 (e.g. 8.5). If the transcript is empty or completely off-topic, score between 1 and 3 gently.`;
   },
+
+  learningPathFromNotes(params: {
+    notesText: string;
+    sourceFilename: string;
+    level: SkillLevel;
+  }): string {
+    return `You are a master curriculum designer turning a learner's uploaded study notes into a focused, progressive BrainArcade Learning Path.
+
+Learner level: ${params.level}
+Source file: ${params.sourceFilename}
+
+Extracted notes text (may be in English, Hinglish, or an Indian language, and may contain OCR artifacts):
+"""
+${params.notesText.slice(0, 9000)}
+"""
+
+Task:
+Distill these notes into 1 cohesive, ordered Learning Path with 4 to 6 distinct, concrete micro-lesson modules progressing from foundational ideas in the notes to deeper applications/trade-offs.
+
+Rules:
+- Write the path title, description, and every module title/summary in crisp, clean English (so our shared brief/game/quiz engine and multi-language translation layer work seamlessly).
+- Every module title MUST be a concise, specific educational concept title (2 to 6 words, Title Case) directly grounded in the uploaded notes — NEVER generic placeholders like "Module 1" or "Notes Summary".
+- Avoid duplicate or overlapping module titles.
+- Keep each module summary to 1 crisp sentence (max 110 chars) highlighting what the learner will master from their notes.
+
+Return ONLY valid JSON:
+{
+  "title": "Concise Track Title (3–6 words)",
+  "description": "1–2 motivating sentences describing what this personal notes track covers",
+  "completionCriteria": "Master all modules sequentially via 60s Briefs, Arcade games, and Mastery Quizzes.",
+  "modules": [
+    {
+      "title": "Specific Concept Title",
+      "summary": "Crisp 1-sentence learning outcome grounded in the notes.",
+      "estimatedMinutes": 5
+    }
+  ]
+}`;
+  },
 };

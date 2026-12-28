@@ -9,7 +9,7 @@ import {
 import type { McqCountOption } from '../config/constants';
 import { authApi } from '../services/api/authApi';
 import { dashboardApi } from '../services/api/dashboardApi';
-import type { DashboardData, SupportedLang, User } from '../types';
+import type { DashboardData, QueryUnderstandingResult, SupportedLang, User } from '../types';
 
 export type SettingsTab = 'track' | 'experience' | 'aiKey';
 
@@ -46,6 +46,9 @@ interface AppContextValue {
   byokStatus: ByokStatus;
   aiUnavailableMessage: string | null;
   defaultMcqCount: McqCountOption;
+  lastQueryUnderstanding: QueryUnderstandingResult | null;
+  setLastQueryUnderstanding: (result: QueryUnderstandingResult | null) => void;
+  rehydrateSession: () => Promise<void>;
   setDefaultMcqCount: (count: McqCountOption) => void;
   setByokStatus: (status: ByokStatus) => void;
   refreshByokStatus: () => Promise<void>;
@@ -75,6 +78,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   });
   const [aiUnavailableMessage, setAiUnavailableMessage] = useState<string | null>(null);
   const [defaultMcqCount, setDefaultMcqCountState] = useState<McqCountOption>(readInitialMcqCount);
+  const [lastQueryUnderstanding, setLastQueryUnderstanding] =
+    useState<QueryUnderstandingResult | null>(null);
 
   const setDefaultMcqCount = useCallback((count: McqCountOption) => {
     setDefaultMcqCountState(count);
@@ -216,46 +221,42 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('brainarcade:session-expired', handler);
   }, [user, logout, showToast]);
 
+  const rehydrateSession = useCallback(async () => {
+    try {
+      const { user: sessionUser } = await authApi.me();
+      setUser(sessionUser);
+      const [data, keyStatus] = await Promise.all([
+        dashboardApi.getDashboard(sessionUser.id).catch((err: unknown) => {
+          setDashboardError(err instanceof Error ? err.message : 'Could not load your dashboard.');
+          return null;
+        }),
+        authApi.getSarvamKeyStatus().catch(() => ({
+          configured: false,
+          hint: null,
+          keyHashPrefix: null,
+        })),
+      ]);
+      if (data) {
+        setDashboard(data);
+        setUser(data.user);
+      }
+      setByokStatus(keyStatus);
+    } catch {
+      // No active session cookie — stay on Onboarding cleanly
+    }
+  }, []);
+
   // Hydrate securely from the server-verified HttpOnly session cookie
   useEffect(() => {
     let cancelled = false;
-    authApi
-      .me()
-      .then(async ({ user: sessionUser }) => {
-        if (cancelled) return;
-        setUser(sessionUser);
-        const [data, keyStatus] = await Promise.all([
-          dashboardApi.getDashboard(sessionUser.id).catch((err: unknown) => {
-            if (!cancelled) {
-              setDashboardError(err instanceof Error ? err.message : 'Could not load your dashboard.');
-            }
-            return null;
-          }),
-          authApi.getSarvamKeyStatus().catch(() => ({
-            configured: false,
-            hint: null,
-            keyHashPrefix: null,
-          })),
-        ]);
-        if (!cancelled) {
-          if (data) {
-            setDashboard(data);
-            setUser(data.user);
-          }
-          setByokStatus(keyStatus);
-        }
-      })
-      .catch(() => {
-        // No active session cookie — stay on Onboarding cleanly
-      })
-      .finally(() => {
-        if (!cancelled) setHydrating(false);
-      });
+    rehydrateSession().finally(() => {
+      if (!cancelled) setHydrating(false);
+    });
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [rehydrateSession]);
 
   return (
     <AppContext.Provider
@@ -268,6 +269,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         byokStatus,
         aiUnavailableMessage,
         defaultMcqCount,
+        lastQueryUnderstanding,
+        setLastQueryUnderstanding,
+        rehydrateSession,
         setDefaultMcqCount,
         setByokStatus,
         refreshByokStatus,

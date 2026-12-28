@@ -1,72 +1,87 @@
-# BrainArcade — AI-Native Daily Micro-Learning & Skill Mastery Studio
+# BrainArcade: learn one concept in 5 minutes, then prove you know it
 
-> **Built for the Sarvam Year-End Hackathon (Dec 25–30) · Track: Resolution 04 — Learn a New Skill**  
-> **Live Showcase Landing Page:** https://404paras.github.io/hackathon/
+> Built for the Sarvam Year-End Hackathon · Track: Resolution 04, *Learn a New Skill*
+> **Live app:** https://brain-arcade-sigma.vercel.app · **Docs site:** https://404paras.github.io/hackathon/ · **API health:** https://brainarcade-api.onrender.com/api/health
 
-**BrainArcade** turns daily scrolling into a joyful **60-second skill-building habit**. Pick your field or jump into the **1-Click Live Demo**, explore any topic through an interactive **60-Second Visual Brief** (Analogy + Interactive Concept Diagram + Bulbul Audio Spark + 8 Indian Comfort Languages), optionally unlock a **4-Step Full Deep Dive** with an inline *"Wait, why?"* tutor, and seal your knowledge with a **Mastery Quiz + Hinglish/Regional Voice Feynman Teach-Back** to earn your **`★ MASTERED ★`** stamp, XP, and Daily Streak.
+**The problem:** people want to learn a new skill, but long courses are easy to quit and passive videos don't stick. **BrainArcade** turns any topic (typed, spoken, or from your own notes) into a short lesson you actually do: a 60-second visual brief, a deeper study pass, five quick games, and a quiz. You finish with proof that you understood it. Lessons and narration work in English, Hinglish and 10 Indian languages.
 
----
+## Try it in 2 minutes (no signup)
 
-## Powered by 5 Sarvam AI Models
+| Step | What to click | What you should see |
+| --- | --- | --- |
+| 1 | Open the live app, click **Try the full demo as Aarav** | Home screen for a learner with a 6-day streak and a 6-module *System Design Interview Track* (4 done) |
+| 2 | Click **Start 60-Second Brief** | *Consistent Hashing*: an analogy, a step-by-step trace you can click through, and a 45-second audio version |
+| 3 | Open the **Arcade** tab, then **Play** on *Myth Buster* | 6 FACT or CAP statements. Each answer explains why. Finishing shows your score and +15 XP |
+| 4 | Open the **Mastery Quiz** tab, answer the 3 questions | Each answer explains why. 2 of 3 correct earns your stamp |
+| 5 | Click **Claim ★ MASTERED ★ Stamp** | A stamp, XP, +1 day streak, and a 4-panel comic recap of the topic |
 
-| Sarvam AI Model | Role in BrainArcade |
+You can also type any topic on Home (for example "How does Raft consensus work?"), or press **Speak** and ask out loud. If the free-tier server has been idle, the first load can take about 30 seconds and a banner says so.
+
+## How a topic works: Brief, Study, Play, Prove
+
+1. **Brief (about 60 seconds):** one analogy, a diagram you step through, and an audio version.
+2. **Study (5-8 minutes):** a deep dive with worked examples and quick self-checks.
+3. **Play (optional):** five mini-games (Sort Rush, Pipeline Builder, Myth Buster, Cloze Blitz, Memory Pairs), +15 XP each.
+4. **Prove:** pass a 3, 5, 7 or 10 question quiz, or explain the topic out loud.
+
+## What the extras are for
+
+- **Stamp:** your proof of learning. You earn it by passing the quiz or the spoken Teach-Back. It goes into your stamp book on Home, adds XP, and if the topic was today's pick, extends your daily streak. Topics you stamped come back later as a quick memory check, because recall fades fastest in the first week.
+- **Teach-Back:** you explain the topic out loud for 15-25 seconds, in English, Hindi or Hinglish. Sarvam speech-to-text transcribes it and the AI scores it from 0 to 10. A score of 7 or more passes and gives bonus XP. Explaining from memory is a stronger test than picking from options.
+- **Study zine:** a 4-panel comic recap of the topic, collected under *Zines* on Home and downloadable as an image to share. It is a revision aid, not required to pass.
+- **Wait, why? tutor:** ask a follow-up question at any point and choose which of 6 AI models answers.
+
+## Where Sarvam AI is used
+
+All AI calls run on the server through the `sarvamai` SDK; the API key never reaches the browser. Learners can also add their own key in Settings (stored encrypted).
+
+| Capability | Model | What the learner gets |
+| --- | --- | --- |
+| Chat and reasoning | `sarvam-105b` (plus 5 more models for the tutor) | Learning paths, briefs, deep dives, games, quizzes, comics, and scoring of Teach-Back |
+| Speech to text | `saaras:v4` | Speak a topic or your Teach-Back answer, including mixed Hindi-English |
+| Text to speech | `bulbul:v4-flash` | Audio version of every brief and deep-dive step |
+| Translation | `mayura:v1` | Lessons in 10 Indian languages |
+| Language ID, transliteration | Sarvam text APIs | Type "recursion kya hota hai" or in native script and still get the right lesson |
+| Document parsing | Sarvam Vision / DocAI | Upload a PDF or photo of your notes and get a personal learning path |
+
+## Verified facts
+
+| Claim | How to check |
 | --- | --- |
-| **`sarvam-105b`** | Generates Daily Sparks, 60-Second Visual Briefs + typed Interactive Concept Diagrams, 4-Step Full Deep Dives, Scenario Mastery Quizzes, and Voice Feynman conceptual grading (`0–10`). |
-| **`sarvam-105b-conversations`** | Powers the low-latency inline **“Wait, why?” Micro-Tutor** in English, Hinglish, or regional Indian languages. |
-| **`bulbul:v4-flash`** | Synthesizes crisp Indian-accent **MP3 Audio Sparks** matching the user's selected Comfort Language. |
-| **`saaras:v4`** (`codemix`) | Transcribes 15–25s English / Hinglish / regional voice recordings for both **Voice Feynman Teach-Back** and **Home Hub Voice Topic Search**. |
-| **`mayura:v1`** (`modern-colloquial`) | Translates Visual Briefs into Hindi, Tamil, Telugu, Bengali, Marathi, and Kannada on the fly while preserving technical terms. |
+| 55 automated server tests pass (10 suites) | `npm test --prefix server` |
+| 12 language options: English, Hinglish, and 10 Indian languages (Hindi, Tamil, Telugu, Bengali, Marathi, Kannada, Gujarati, Malayalam, Punjabi, Odia) | `LANGUAGES` in `client/src/config/constants.ts` |
+| 9 Sarvam models across 7 capabilities | model list in [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) |
+| Sign-in uses a signed `HttpOnly` cookie; user API keys are encrypted at rest | [docs/NON_FUNCTIONAL.md](./docs/NON_FUNCTIONAL.md) |
 
----
+## Known limitations
 
-## Key Features
+- **Cold start:** the free-tier server sleeps when idle, so the first request can take about 30 seconds.
+- **Shared demo account:** the demo learner's progress is saved on the server and shared by everyone who clicks the demo, so you may see games already cleared. Use **Reset Demo State** on Home to start fresh.
+- **AI-written content:** lessons and quiz questions are generated by AI and cached, so they can contain mistakes. Teach-Back scores are AI judgments, not exams.
+- **Microphone:** Teach-Back and Speak need browser microphone permission.
+- **Audio player:** the time display shows `--:--` until audio has loaded.
 
-- **1-Click Live Demo Mode:** Explore instantly as **Aarav Sharma** (`6-day streak`, `420 XP`, `4 mastered stamps`, pre-cached *Consistent Hashing* lesson) or create a custom profile in 2 quick steps.
-- **Home Hub + Voice Search + Skill Constellation:** Daily Spark with AI Shuffle, type or **speak any topic** (`saaras:v4`), interactive Skill Map, and Stamp Book.
-- **60-Second Visual Brief:** Intuitive analogy + tappable **Interactive Concept Diagram** (`flow` / `cycle` / `compare`) + Real-World Hook + `ELI12 | Practical | Interview` style switcher + **Bulbul v4 Audio Spark** (`1x` / `1.25x`).
-- **4-Step Full Deep Dive + Inline Tutor:** Interactive progress deck with worked examples, Common Pitfalls, Quick Cheat-Sheet, and an always-available *"Wait, why?"* tutor drawer.
-- **Mastery Quiz + Voice Teach-Back Rescue:** 3 scenario-based MCQs + 15–25s Voice Feynman explanation (`saaras:v4`) → animated **`★ MASTERED ★`** stamp slam + confetti + XP & Streak persistence.
-- **Mobile-First, Tablet-Native, Desktop-Crisp:** Neo-Brutalist Study Zine theme verified with zero horizontal overflow at `375px`, `768px`, and `1280px`.
+## Run it locally
 
----
+Needs Node 20 or newer and a Sarvam API key. MongoDB is optional; without `MONGODB_URI` the app uses an in-memory store that resets on restart.
 
-## Tech Stack & SOLID Architecture
-
-- **Frontend (`client/`):** React 19 · TypeScript (strict) · Vite · Tailwind CSS v4 · Framer Motion · Lucide React · `canvas-confetti`
-- **Backend (`server/`):** Node.js · Express · TypeScript (strict) · Mongoose (MongoDB + automatic In-Memory fallback) · Zod · Multer · Official `sarvamai` SDK
-- **Architecture:** Strict **SOLID** layered design (`routes → validators → controllers → services → repositories & segregated Sarvam providers`), wired via `server/src/container.ts`.
-
-### Project Documentation
-- [Product Requirements Document (`PRD.md`)](./PRD.md)
-- [Technical Specification (`SPEC.md`)](./SPEC.md)
-- [Implementation Plan & Progress Tracker (`plan.md`)](./plan.md)
-- [System Architecture & SOLID Design (`docs/ARCHITECTURE.md`)](./docs/ARCHITECTURE.md)
-- [REST API Reference (`docs/API.md`)](./docs/API.md)
-
----
-
-## Local Quickstart
-
-### 1. Prerequisites
-- Node.js `v20+`
-- A Sarvam AI API key (`SARVAM_API_KEY`)
-- Optional: MongoDB Atlas URI (`MONGODB_URI`) — if omitted, BrainArcade automatically boots with an identical pre-seeded In-Memory repository!
-
-### 2. Configure Environment
 ```bash
-cp .env.example .env
-# Fill in SARVAM_API_KEY (and optionally MONGODB_URI)
+cp .env.example .env     # set SARVAM_API_KEY (optional: MONGODB_URI, SESSION_SECRET)
+npm run install:all
+npm run dev              # app: http://localhost:5173, API health: http://localhost:4000/api/health
+npm run build            # type-check and build server and client
+npm test --prefix server # 55 tests
 ```
 
-### 3. Install & Run
-```bash
-npm install
-npm run dev
-```
-- **Frontend:** `http://localhost:5173`
-- **Backend API:** `http://localhost:4000/api/health`
+Deploying: `render.yaml` defines the backend on Render. The frontend deploys from `client/` on Vercel, whose `vercel.json` proxies `/api` to Render so the sign-in cookie works.
 
-### 4. Production Build Check
-```bash
-npm run build
-```
+## More documentation
+
+| Read this | If you want |
+| --- | --- |
+| [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | System diagram, why it is built this way, the 9 models, how to extend it |
+| [docs/API.md](./docs/API.md) | Every endpoint with request and response shapes |
+| [docs/NON_FUNCTIONAL.md](./docs/NON_FUNCTIONAL.md) | Security, performance, reliability, accessibility, test coverage |
+| [PRD.md](./PRD.md) | What each screen does and why |
+| [SPEC.md](./SPEC.md) | Folder layout, data models, scoring rules |
+| [Docs site](https://404paras.github.io/hackathon/docs.html) | The same material as a browsable site |

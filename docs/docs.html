@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>BrainArcade Documentation — Technical, Functional &amp; Non-Functional Specs</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <meta name="description" content="Complete engineering documentation for BrainArcade: System Architecture with Mermaid diagrams, 9 Sarvam AI models, Functional PRD, Non-Functional Security/Performance/Resilience specs, and verified REST API Reference." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #FFFDF5;
+      --surface: #FFFFFF;
+      --yellow: #FFE866;
+      --coral: #FF6B4A;
+      --coral-soft: #FFE1D9;
+      --mint: #A7F3D0;
+      --lavender: #DDD6FE;
+      --ink: #111111;
+      --muted: #454545;
+      --border: 2.5px solid #111111;
+      --shadow: 5px 5px 0px #111111;
+      --shadow-sm: 3px 3px 0px #111111;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(to right, rgba(17,17,17,0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(17,17,17,0.05) 1px, transparent 1px);
+      background-size: 28px 28px;
+      color: var(--ink);
+      font-family: 'DM Sans', system-ui, sans-serif;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, h4 {
+      font-family: 'Space Grotesk', system-ui, sans-serif;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+    code, pre, .mono { font-family: 'JetBrains Mono', monospace; }
+    code {
+      background: #F4F1E5;
+      border: 1.5px solid #111;
+      border-radius: 6px;
+      padding: 1px 6px;
+      font-size: 0.86em;
+      font-weight: 700;
+    }
+    pre {
+      background: #111;
+      color: #FFFDF5;
+      border: var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.55;
+      box-shadow: var(--shadow-sm);
+    }
+    pre code {
+      background: none;
+      border: none;
+      padding: 0;
+      color: inherit;
+      font-weight: 500;
+    }
+
+    /* Navbar */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255, 253, 245, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: var(--border);
+    }
+    .nav-inner {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 0 20px;
+      height: 66px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--ink);
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 20px;
+    }
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      box-shadow: 2.5px 2.5px 0 #111;
+    }
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 9px 15px;
+      border-radius: 10px;
+      border: var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 13.5px;
+      text-decoration: none;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .btn:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #111; }
+    .btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #111; }
+    .btn-coral { background: var(--coral); }
+    .btn-yellow { background: var(--yellow); }
+    .btn-mint { background: var(--mint); }
+    .btn-ink { background: #111; color: #FFFDF5; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 2px solid #111;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      background: var(--surface);
+    }
+    .badge-ink { background: #111; color: var(--yellow); }
+    .badge-yellow { background: var(--yellow); }
+    .badge-mint { background: var(--mint); }
+    .badge-lavender { background: var(--lavender); }
+    .badge-coral { background: var(--coral-soft); }
+
+    /* Layout */
+    .shell {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+      display: grid;
+      grid-template-columns: 270px 1fr;
+      gap: 26px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .shell { grid-template-columns: 1fr; padding-top: 18px; }
+    }
+
+    /* Sidebar */
+    .sidebar {
+      position: sticky;
+      top: 86px;
+      background: var(--surface);
+      border: var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    @media (max-width: 960px) {
+      .sidebar { position: static; }
+    }
+    .search-input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 2px solid #111;
+      border-radius: 10px;
+      background: var(--bg);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      font-weight: 500;
+      outline: none;
+    }
+    .search-input:focus {
+      background: #FFF;
+      box-shadow: 3px 3px 0 #111;
+    }
+    .side-tabs {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    @media (max-width: 960px) {
+      .side-tabs {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      }
+    }
+    .side-btn {
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 2px solid #111;
+      background: var(--bg);
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: transform 0.1s ease;
+    }
+    .side-btn:hover { transform: translateX(2px); }
+    .side-btn.active {
+      background: var(--yellow);
+      box-shadow: 3px 3px 0 #111;
+    }
+    .raw-links {
+      border-top: 2px dashed #111;
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12.5px;
+    }
+    .raw-links a {
+      color: var(--ink);
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .raw-links a:hover { text-decoration: underline; }
+
+    /* Content */
+    .doc-pane { display: none; flex-direction: column; gap: 22px; }
+    .doc-pane.active { display: flex; }
+
+    .card {
+      background: var(--surface);
+      border: var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      padding: 24px;
+    }
+    .card-yellow { background: var(--yellow); }
+    .card-mint { background: var(--mint); }
+    .card-lavender { background: var(--lavender); }
+    .card-coral { background: var(--coral-soft); }
+
+    .doc-section h2 {
+      font-size: clamp(22px, 2.6vw, 30px);
+      margin: 8px 0 10px;
+    }
+    .doc-section h3 {
+      font-size: 18px;
+      margin: 18px 0 8px;
+    }
+    .doc-section p {
+      color: var(--muted);
+      font-size: 15px;
+      margin-bottom: 12px;
+    }
+    .doc-section ul {
+      padding-left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 14.5px;
+      color: var(--muted);
+    }
+    .doc-section li strong { color: var(--ink); }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 2px solid #111;
+      border-radius: 12px;
+      margin-top: 12px;
+      background: #FFF;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      text-align: left;
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1.5px solid #111;
+      vertical-align: top;
+    }
+    tr:last-child td { border-bottom: none; }
+    th {
+      background: #111;
+      color: var(--yellow);
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 12.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    /* Mermaid Wrapper */
+    .diagram-box {
+      margin-top: 14px;
+      background: var(--bg);
+      border: 2.5px solid #111;
+      border-radius: 14px;
+      padding: 18px 12px;
+      overflow-x: auto;
+      box-shadow: var(--shadow-sm);
+    }
+    .diagram-box .mermaid {
+      display: flex;
+      justify-content: center;
+      min-width: 560px;
+    }
+    .diagram-caption {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-top: 8px;
+      text-align: center;
+      text-transform: uppercase;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+      margin-top: 12px;
+    }
+    @media (max-width: 720px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .mini-box {
+      background: var(--bg);
+      border: 2px solid #111;
+      border-radius: 12px;
+      padding: 15px;
+    }
+    .mini-box h4 { font-size: 16px; margin-bottom: 6px; }
+    .mini-box p { font-size: 13.5px; margin-bottom: 0; }
+
+    .method {
+      display: inline-block;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      border: 1.5px solid #111;
+      margin-right: 4px;
+    }
+    .m-get { background: var(--mint); }
+    .m-post { background: var(--yellow); }
+    .m-patch { background: var(--lavender); }
+    .m-del { background: var(--coral-soft); }
+
+    .hidden-by-search { display: none !important; }
+    .search-status {
+      display: none;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 2px solid #111;
+      background: var(--yellow);
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .search-status.show { display: block; }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-inner">
+      <a class="brand" href="./index.html">
+        <img src="./favicon.svg" alt="BrainArcade" class="brand-icon" />
+        <span>Brain<span style="color:#FF6B4A;">Arcade</span> <span class="badge badge-ink" style="margin-left:4px;">DOCS v2</span></span>
+      </a>
+      <div class="nav-right">
+        <a class="btn" href="./index.html">← Showcase</a>
+        <a class="btn btn-yellow" href="https://github.com/404paras/hackathon" target="_blank" rel="noreferrer">GitHub ↗</a>
+        <a class="btn btn-coral" href="https://brain-arcade-sigma.vercel.app" target="_blank" rel="noreferrer">🚀 Live App ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="shell">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div>
+        <span class="badge badge-ink">DOCUMENTATION PORTAL</span>
+        <p style="font-size:12.5px; color:var(--muted); margin-top:6px;">Technical, Functional &amp; Non-Functional specs synced to shipped v2.</p>
+      </div>
+      <input id="doc-search" class="search-input" type="search" placeholder="Filter specs (e.g. BYOK, Cache, TTS, Quiz)..." oninput="filterDocs(this.value)" />
+      <div class="side-tabs" role="tablist">
+        <button class="side-btn active" data-tab="overview" onclick="switchTab('overview')"><span>01 · Overview &amp; Models</span><span>→</span></button>
+        <button class="side-btn" data-tab="functional" onclick="switchTab('functional')"><span>02 · Functional (PRD)</span><span>→</span></button>
+        <button class="side-btn" data-tab="technical" onclick="switchTab('technical')"><span>03 · Technical Arch</span><span>→</span></button>
+        <button class="side-btn" data-tab="non-functional" onclick="switchTab('non-functional')"><span>04 · Non-Functional</span><span>→</span></button>
+        <button class="side-btn" data-tab="api" onclick="switchTab('api')"><span>05 · REST API Spec</span><span>→</span></button>
+      </div>
+      <div class="raw-links">
+        <span class="mono" style="font-size:10.5px; color:var(--muted);">RAW MARKDOWN ON GITHUB</span>
+        <a href="https://github.com/404paras/hackathon/blob/main/README.md" target="_blank" rel="noreferrer">📄 README.md ↗</a>
+        <a href="https://github.com/404paras/hackathon/blob/main/PRD.md" target="_blank" rel="noreferrer">📄 PRD.md ↗</a>
+        <a href="https://github.com/404paras/hackathon/blob/main/SPEC.md" target="_blank" rel="noreferrer">📄 SPEC.md ↗</a>
+        <a href="https://github.com/404paras/hackathon/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noreferrer">📄 docs/ARCHITECTURE.md ↗</a>
+        <a href="https://github.com/404paras/hackathon/blob/main/docs/NON_FUNCTIONAL.md" target="_blank" rel="noreferrer">📄 docs/NON_FUNCTIONAL.md ↗</a>
+        <a href="https://github.com/404paras/hackathon/blob/main/docs/API.md" target="_blank" rel="noreferrer">📄 docs/API.md ↗</a>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main>
+      <div id="search-status" class="search-status"></div>
+
+      <!-- TAB 1: OVERVIEW -->
+      <div id="tab-overview" class="doc-pane active">
+        <section class="card card-yellow doc-section">
+          <span class="badge badge-ink">SARVAM YEAR-END HACKATHON · RESOLUTION 04</span>
+          <h2>BrainArcade Engineering Documentation (v2.0)</h2>
+          <p style="color:#111;">
+            BrainArcade is an AI-native creative learning arcade built with a strict <strong>SOLID MERN + TypeScript</strong> stack and powered end-to-end by <strong>7 Sarvam AI capabilities</strong> (<code>sarvamai@1.1.25</code>) across <strong>12 language options</strong> (English, Hinglish and 10 Indian languages). Verified by <strong>55/55 Vitest automated tests</strong> across 10 suites and deployed live across Vercel, Render, MongoDB Atlas, and GitHub Pages.
+          </p>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <span class="badge badge-mint">✓ 55/55 Vitest Tests</span>
+            <span class="badge badge-lavender">🇮🇳 9 Sarvam Models</span>
+            <span class="badge">🌐 10 Indian Languages + Hinglish</span>
+            <span class="badge badge-coral">🔐 AES-256-GCM BYOK</span>
+          </div>
+        </section>
+
+        <section class="card doc-section">
+          <span class="badge badge-mint">PRODUCTION TOPOLOGY</span>
+          <h2>Live Cloud Deployment &amp; Edge Proxy</h2>
+          <p>Vercel rewrites <code>/api/:path*</code> on the same origin to Render, preventing Safari, Brave, Firefox, and Incognito from blocking <code>HttpOnly</code> <code>ba_session</code> and <code>ba_byok</code> cookies.</p>
+          <div class="diagram-box">
+            <div class="mermaid">
+flowchart LR
+    User(["👤 Learner<br/>Mobile · Tablet · Desktop"]) --> Vercel["▲ Vercel Edge SPA<br/>brain-arcade-sigma.vercel.app<br/>+ Same-Origin /api/* Proxy"]
+    Vercel --> Render["⚡ Render Express API<br/>brainarcade-api.onrender.com<br/>Helmet · Rate Limits · Zod · ALS BYOK"]
+    Render --> Atlas[("🍃 MongoDB Atlas M0<br/>/hackathon<br/>+ Memory Fallback")]
+    Render --> Sarvam["🇮🇳 9 Sarvam AI Models<br/>105B · Think · Conversations · DeepSeek<br/>Gemma4 · Qwen38 · Bulbul · Saaras · Mayura"]
+
+    style User fill:#FFE866,stroke:#111,stroke-width:2px,color:#111
+    style Vercel fill:#FFFDF5,stroke:#111,stroke-width:2.5px,color:#111
+    style Render fill:#FFFFFF,stroke:#111,stroke-width:2.5px,color:#111
+    style Atlas fill:#A7F3D0,stroke:#111,stroke-width:2.5px,color:#111
+    style Sarvam fill:#DDD6FE,stroke:#111,stroke-width:2.5px,color:#111
+            </div>
+            <div class="diagram-caption">Figure 1 · BrainArcade Multi-Cloud Production Topology</div>
+          </div>
+        </section>
+
+        <section class="card doc-section">
+          <span class="badge badge-lavender">SARVAM AI SDK (sarvamai@1.1.25)</span>
+          <h2>Nine Sarvam AI Models in Production</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>#</th><th>Model ID</th><th>SDK Method</th><th>Role in BrainArcade</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>1</td><td><code>sarvam-105b</code></td><td><code>chat.completionsV2</code> (JSON, <code>reasoning_effort: "none"</code>)</td><td>3-Track Paths, Daily Sparks, 60s Visual Briefs + Diagrams, Deep Dive v2, 5 Arcade Games, Study Zines, Dynamic 3–10 MCQs, Hinglish &amp; Voice Grading.</td></tr>
+                <tr><td>2</td><td><code>sarvam-105b-think</code></td><td><code>chat.completionsV2</code> (<code>reasoning_effort: "low"</code>)</td><td>Deep step-by-step reasoning mode in the inline Micro-Tutor.</td></tr>
+                <tr><td>3</td><td><code>sarvam-105b-conversations</code></td><td><code>chat.completionsV2</code></td><td>Natural conversational Indic chat mode in the Micro-Tutor.</td></tr>
+                <tr><td>4</td><td><code>deepseekv4.1-flash-1214</code></td><td><code>chat.completionsV2</code></td><td>CS &amp; math-sharp technical option in the Micro-Tutor.</td></tr>
+                <tr><td>5</td><td><code>gemma4</code></td><td><code>chat.completionsV2</code></td><td>Ultra-fast concise explanations in the Micro-Tutor.</td></tr>
+                <tr><td>6</td><td><code>qwen38-27b</code></td><td><code>chat.completionsV2</code></td><td>Fast structured technical guidance in the Micro-Tutor.</td></tr>
+                <tr><td>7</td><td><code>bulbul:v4-flash</code></td><td><code>textToSpeech.convert</code> (<code>mp3</code>)</td><td>1x–2x Audio Sparks &amp; per-step Deep Dive narration (<code>BoundedCache(60)</code>).</td></tr>
+                <tr><td>8</td><td><code>saaras:v4</code></td><td><code>speechToText.transcribe</code> (<code>codemix</code>)</td><td>Home Hub Voice Topic Search &amp; 15–25s Voice Feynman Teach-It-Back.</td></tr>
+                <tr><td>9</td><td><code>mayura:v1</code></td><td><code>text.translate</code> (<code>classic-colloquial</code>)</td><td>Pure native script translation across 6 Indic languages (<code>BoundedCache(4000)</code> + <code>mapLimit(6)</code>).</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card doc-section">
+          <span class="badge badge-yellow">LOCAL QUICKSTART</span>
+          <h2>Run &amp; Verify Locally</h2>
+          <pre><code>git clone https://github.com/404paras/hackathon.git
+cd hackathon
+cp .env.example .env          # Add SARVAM_API_KEY (MONGODB_URI optional — auto Memory fallback)
+npm run install:all
+npm run dev                   # Client :5173 + Server :4000
+npm test --prefix server      # 55/55 Vitest tests across 10 suites
+npm run build                 # Strict server tsc + client code-split Vite bundle</code></pre>
+        </section>
+      </div>
+
+      <!-- TAB 2: FUNCTIONAL (PRD) -->
+      <div id="tab-functional" class="doc-pane">
+        <section class="card doc-section">
+          <span class="badge badge-yellow">FUNCTIONAL ARCHITECTURE (PRD)</span>
+          <h2>5-Stage Active Mastery Loop</h2>
+          <p>Each topic takes about 5 minutes: a 60-second brief, a deeper study pass, optional games, then a quiz. A <strong>stamp</strong> is your proof of learning, earned by passing the quiz or the spoken <strong>Teach-Back</strong> (explain aloud for 15-25 seconds, AI scores it 0-10, 7 or more passes). A <strong>zine</strong> is a 4-panel comic recap you can download to revise or share; it is optional. Stamped topics return later as a quick memory check, because recall fades fastest in the first week.</p>
+          <div class="diagram-box">
+            <div class="mermaid">
+flowchart LR
+    Start(["1-Click Demo or<br/>2-Step Onboard"]) --> Hero["Home Hub<br/>NextActionHero + PathTrail"]
+    Hero --> Brief["60s Visual Brief<br/>Diagram Sim + Bulbul 1x-2x<br/>+ 10 Indian Languages"]
+    Brief --> Dive["Deep Dive v2<br/>Primer · Worked Steps · Code<br/>Inline 3-Opt Checkpoints"]
+    Brief --> Quiz
+    Dive --> Arcade["5 Arcade Mini-Games<br/>+ 4-Panel Study Zine PNG"]
+    Arcade --> Quiz["Mastery Quiz (3-10 MCQs)<br/>+ Saaras v4 Hinglish Voice"]
+    Quiz -->|"Pass MCQ or Voice ≥ 7/10"| Seal["★ MASTERED SEAL ★<br/>+XP · Daily Spark Streak"]
+    Seal -->|"After ≥ 3 Days"| Recall["MemoryCheckCard<br/>Spaced-Repetition Recall"]
+    Recall --> Quiz
+
+    style Start fill:#FFE866,stroke:#111,stroke-width:2px,color:#111
+    style Hero fill:#FFFFFF,stroke:#111,stroke-width:2px,color:#111
+    style Brief fill:#DDD6FE,stroke:#111,stroke-width:2px,color:#111
+    style Dive fill:#FFFDF5,stroke:#111,stroke-width:2px,color:#111
+    style Arcade fill:#FFE1D9,stroke:#111,stroke-width:2px,color:#111
+    style Quiz fill:#FFE866,stroke:#111,stroke-width:2px,color:#111
+    style Seal fill:#A7F3D0,stroke:#111,stroke-width:2.5px,color:#111
+    style Recall fill:#DDD6FE,stroke:#111,stroke-width:2px,color:#111
+            </div>
+            <div class="diagram-caption">Figure 2 · End-to-End Learner Journey &amp; Spaced-Repetition Loop</div>
+          </div>
+        </section>
+
+        <section class="card doc-section">
+          <span class="badge badge-coral">KNOWN LIMITATIONS</span>
+          <h2>What to expect when you try it</h2>
+          <ul>
+            <li><strong>Cold start:</strong> the free-tier API sleeps when idle, so the first request can take about 30 seconds.</li>
+            <li><strong>Shared demo account:</strong> the demo learner's progress is saved on the server and shared by every demo visitor. Use <strong>Reset Demo State</strong> on Home to start fresh.</li>
+            <li><strong>AI-written content:</strong> lessons and quiz questions are AI-generated and cached, so they can contain mistakes. Teach-Back scores are AI judgments, not exams.</li>
+            <li><strong>Microphone:</strong> Teach-Back and Speak need browser microphone permission.</li>
+          </ul>
+        </section>
+
+        <section class="card doc-section">
+          <span class="badge badge-mint">HOME HUB &amp; LEARNING PATHS</span>
+          <h2>Focused Decision Engine &amp; Multi-Track Curriculum</h2>
+          <div class="grid-2">
+            <div class="mini-box">
+              <h4>1. NextActionHero (<code>pickNextAction</code>)</h4>
+              <p>Ranks one single highest-leverage next step: <strong>Unfinished local topic → Today's Daily Spark → Active Learning Path module</strong>, merging overlapping topics with combined streak + track badges.</p>
+            </div>
+            <div class="mini-box">
+              <h4>2. PathTrail &amp; 3-Track Explorer (<code>/paths</code>)</h4>
+              <p>Sequential gating (<code>mastered → active → locked</code>) across 3 AI-tailored tracks. Learners can inspect syllabi (<code>/paths/:id</code>), switch tracks, or regenerate 3 brand-new tracks (<code>excludeTitles</code>) while preserving all XP &amp; Seals.</p>
+            </div>
+            <div class="mini-box">
+              <h4>3. MemoryCheckCard (Spaced Repetition)</h4>
+              <p>Resurfaces the oldest mastered topic (<code>≥ 3 days</code> old) not re-quizzed in the last 3 days, driving long-term active recall directly into the Mastery Quiz tab.</p>
+            </div>
+            <div class="mini-box">
+              <h4>4. CollectionShelf &amp; Share Card Studio</h4>
+              <p>Collects circular Mastery Seals and 4-panel Study Zine comics, plus renders 3-theme <strong>Shareable Learner Cards</strong> directly on HiDPI HTML5 <code>&lt;canvas&gt;</code>.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="card doc-section">
+          <span class="badge badge-lavender">TOPIC STUDIO (4 TABS + 6-MODEL TUTOR)</span>
+          <h2>Deep Dive v2, 5 Playable Arcade Games &amp; Gamification Rules</h2>
+          <ul>
+            <li><strong>60s Visual Brief:</strong> <code>ELI12 | Practical | Interview</code> styles, live interactive <code>IConceptDiagram</code> Simulator (<code>exampleInput</code>, per-node <code>sampleState</code> &amp; <code>whatIfBroken</code>), <code>1x–2x</code> Bulbul Audio Spark, and 1-click 12-language toggle (English, Hinglish &amp; 10 native Indian languages).</li>
+            <li><strong>Deep Dive v2 (<code>DEEP_DIVE_VERSION = 2</code>):</strong> Primer (why it matters, prerequisite terms, objectives), 3–6 steps with <code>workedExample</code>, syntax <code>code</code> blocks, <strong>validated 3-option inline <code>checkpoint</code> self-checks</strong>, per-step <code>1x–2x</code> narration + Auto-Next, Myth→Truth misconceptions, Use-When/Avoid-When tradeoffs, and Cheat Sheet.</li>
+            <li><strong>5 Playable Arcade Cabinets (+15 XP each):</strong> <code>Sort Rush</code>, <code>Myth Buster</code>, <code>Pipeline Builder</code>, <code>Memory Pairs</code>, and <code>Cloze Blitz</code> — paired with 4-panel Study Zine Comics (+15 XP, HiDPI PNG export).</li>
+            <li><strong>Dynamic Mastery Quiz + Voice Feynman:</strong> Choose <code>3 / 5 / 7 / 10</code> scenario MCQs (proportional pass thresholds: <code>2/3</code>, <code>4/5</code>, <code>5/7</code>, <code>7/10</code>; non-repeating retries) OR score <code>≥ 7/10</code> on a 15–25s English/Hindi/Hinglish voice explanation (<code>saaras:v4</code>).</li>
+            <li><strong>Strict Streak Rule:</strong> Daily Streak increments <strong>strictly when mastering Today's Daily Spark</strong> (max once per day).</li>
+          </ul>
+        </section>
+      </div>
+
+      <!-- TAB 3: TECHNICAL ARCHITECTURE -->
+      <div id="tab-technical" class="doc-pane">
+        <section class="card doc-section">
+          <span class="badge badge-ink">SYSTEM ARCHITECTURE BLUEPRINT</span>
+          <h2>End-to-End SOLID MERN + TypeScript Architecture</h2>
+          <p>Clean layered boundaries wired through a single composition root (<code>server/src/container.ts</code>), strict TypeScript with zero <code>any</code>, and LSP-swappable repositories.</p>
+          <div class="diagram-box">
+            <div class="mermaid">
+flowchart TB
+    subgraph Client["🖥️ React 19 Code-Split SPA (client/)"]
+        Router["useAppRouter.ts (History API + ?tab= sync)"]
+        Lazy["React.lazy Chunks: TopicStudioPage · SettingsPage · ProfileModal · StampSeal"]
+        Utils["studyProgress.ts · keyboard.ts · HiDPI Canvas Exporters"]
+        Router --> Lazy --> Utils
+    end
+
+    subgraph Express["⚡ Express Gateway on Render (server/src/app.ts)"]
+        Sec["Helmet (CORP) · Strict CORS · 100kb JSON · Tiered Rate Limiters (240/40/90)"]
+        Auth["sessionAuth: HMAC ba_session + IDOR Guards + AES-256-GCM ba_byok (ALS)"]
+        Val["Zod validateBody + stripControlChars + Multer v2 (5 MB Audio Allowlist)"]
+        Svc["Controllers → Services (Auth · Dashboard · Topic · Tutor · Speech · Progress)"]
+        San["deepDiveSanitizer (v2) · gameSanitizers (5 Games) · BoundedCache · mapLimit(6)"]
+        Sec --> Auth --> Val --> Svc --> San
+    end
+
+    subgraph Repo["🗄️ Segregated Repositories (LSP)"]
+        Mongo[("MongoDB Atlas /hackathon")]
+        Mem[("MemoryRepositories Fallback")]
+    end
+
+    subgraph AI["🇮🇳 Segregated Sarvam Providers (ISP)"]
+        Cur["ICurriculumProvider (105B + 6 Tutor Models)"]
+        Spc["ISpeechProvider (Bulbul v4 + Saaras v4)"]
+        Trn["ITranslationProvider (Mayura v1 + Hinglish)"]
+    end
+
+    Client -->|"Same-Origin Vercel /api/*"| Express
+    Svc --> Mongo
+    Svc -.-> Mem
+    San --> Cur
+    San --> Spc
+    San --> Trn
+
+    style Client fill:#FFFDF5,stroke:#111,stroke-width:2.5px,color:#111
+    style Express fill:#FFFFFF,stroke:#111,stroke-width:2.5px,color:#111
+    style Repo fill:#A7F3D0,stroke:#111,stroke-width:2.5px,color:#111
+    style AI fill:#DDD6FE,stroke:#111,stroke-width:2.5px,color:#111
+            </div>
+            <div class="diagram-caption">Figure 3 · Full-Stack SOLID Component &amp; Dependency Architecture</div>
+          </div>
+        </section>
+
+        <section class="card doc-section">
+          <span class="badge badge-lavender">SOLID &amp; KEY PATTERNS</span>
+          <h2>Engineering Design Patterns</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Principle / Pattern</th><th>Implementation Detail</th><th>Location</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>SRP &amp; DIP</strong></td><td>Single DI composition root wires thin controllers → domain services → repository &amp; Sarvam interfaces.</td><td><code>server/src/container.ts</code></td></tr>
+                <tr><td><strong>OCP Registries</strong></td><td>Languages (<code>8</code>), Tutor models (<code>6</code>), dynamic MCQ pass thresholds, and XP rules live in declarative config tables.</td><td><code>server/src/config/constants.ts</code></td></tr>
+                <tr><td><strong>LSP Storage</strong></td><td><code>MongoRepositories</code> and <code>MemoryRepositories</code> implement identical async interfaces for zero-config local dev.</td><td><code>server/src/repositories/</code></td></tr>
+                <tr><td><strong>ISP AI Providers</strong></td><td>Narrow <code>ICurriculumProvider</code>, <code>ISpeechProvider</code>, and <code>ITranslationProvider</code> prevent fat dependencies.</td><td><code>server/src/integrations/sarvam/</code></td></tr>
+                <tr><td><strong>LLM Sanitizers</strong></td><td><code>deepDiveSanitizer.ts</code> (v2) &amp; <code>gameSanitizers.ts</code> clamp lengths, validate 3-option checkpoints, and prevent crashes from malformed JSON.</td><td><code>server/src/integrations/sarvam/</code></td></tr>
+                <tr><td><strong>Route Code-Splitting</strong></td><td><code>React.lazy</code> splits Studio (~33 kB gz), ProfileModal (~6.7 kB gz), and Settings (~4.4 kB gz) off the ~161 kB core shell.</td><td><code>client/src/App.tsx</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 4: NON-FUNCTIONAL -->
+      <div id="tab-non-functional" class="doc-pane">
+        <section class="card doc-section">
+          <span class="badge badge-coral">SECURITY &amp; PRIVACY (BYOK SEQUENCE)</span>
+          <h2>Encrypted BYOK Key Vault &amp; Per-Request Isolation</h2>
+          <p>User-supplied Sarvam keys are live-tested, sealed with <strong>AES-256-GCM</strong> (12-byte IV, SHA-256 domain-separated key, <strong>AAD bound to <code>uid:${userId}</code></strong>) inside an <code>HttpOnly</code> cookie, and scoped strictly per-request via Node <code>AsyncLocalStorage</code>.</p>
+          <div class="diagram-box">
+            <div class="mermaid">
+sequenceDiagram
+    autonumber
+    participant B as Browser (/settings?tab=aiKey)
+    participant V as Vercel Same-Origin Proxy
+    participant E as Express (sessionAuth + keyVault)
+    participant S as Sarvam AI Cloud
+
+    B->>V: POST /api/auth/sarvam-key { apiKey }
+    V->>E: Forward with HttpOnly ba_session
+    E->>S: 1-token sarvam-105b verification (15s, 0 retries)
+    S-->>E: 200 OK (Valid)
+    E->>E: AES-256-GCM seal (AAD = "uid:{userId}") + SHA-256 fp
+    E-->>B: Set-Cookie: ba_byok (HttpOnly; Secure; SameSite=None)
+
+    B->>V: POST /api/topics/brief (ba_session + ba_byok)
+    V->>E: Forward request
+    E->>E: Verify HMAC ba_session → Unseal ba_byok (verify AAD)
+    E->>E: runWithSarvamApiKey(key) via AsyncLocalStorage
+    E->>S: Scoped AI call (key never written to DB or logs)
+    S-->>B: 200 OK (Sanitized Topic JSON)
+            </div>
+            <div class="diagram-caption">Figure 4 · AES-256-GCM BYOK Enrollment &amp; AsyncLocalStorage Request Scoping</div>
+          </div>
+        </section>
+
+        <section class="card doc-section">
+          <span class="badge badge-mint">PERFORMANCE &amp; CACHING PIPELINE</span>
+          <h2>Multi-Tier Bounded Caching &amp; Concurrency</h2>
+          <div class="diagram-box">
+            <div class="mermaid">
+flowchart LR
+    Req["Topic Request"] --> M1{"MongoDB Cache<br/>(slug, level, style, v2)"}
+    M1 -->|"Hit"| Fast1["~20ms JSON"]
+    M1 -->|"Miss"| LLM["sarvam-105b<br/>45s timeout · 1 retry"] --> San["v2 / Game Sanitizer"] --> Save["Save MongoDB"]
+
+    TTS["TTS Request"] --> C1{"BoundedCache(60)<br/>lang:sha1(text)"}
+    C1 -->|"Hit"| Fast2["Cached MP3"]
+    C1 -->|"Miss"| Bulbul["bulbul:v4-flash"]
+
+    TR["Translate (≤60)"] --> Pool["mapLimit(texts, 6)"] --> C2{"BoundedCache(4000)<br/>pair:script:text"}
+    C2 -->|"Hit"| Fast3["Cached Native"]
+    C2 -->|"Miss"| Mayura["mayura:v1 (15s)"]
+
+    style M1 fill:#A7F3D0,stroke:#111,stroke-width:2px,color:#111
+    style C1 fill:#FFE866,stroke:#111,stroke-width:2px,color:#111
+    style C2 fill:#DDD6FE,stroke:#111,stroke-width:2px,color:#111
+    style Pool fill:#FFE1D9,stroke:#111,stroke-width:2px,color:#111
+            </div>
+            <div class="diagram-caption">Figure 5 · Multi-Tier Topic, Audio &amp; Translation Cache Pipeline</div>
+          </div>
+        </section>
+
+        <section class="card doc-section">
+          <span class="badge badge-ink">SECURITY CONTROLS &amp; QUALITY MATRIX</span>
+          <h2>Defense-in-Depth, Reliability &amp; 55/55 Automated Tests</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Quality Dimension</th><th>Implemented Engineering Controls</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>Auth &amp; IDOR</strong></td><td>HMAC-SHA256 <code>ba_session</code> (14-day TTL, <code>timingSafeEqual</code>) + <code>requireParamOwnership</code> &amp; <code>requireBodyUserOwnership</code> (<code>403 FORBIDDEN</code>).</td></tr>
+                <tr><td><strong>Network &amp; Upload Defense</strong></td><td><code>helmet({ CORP: 'cross-origin' })</code>, strict <code>CLIENT_URL</code> CORS, <code>100kb</code> JSON cap, 3-tier rate limits (<code>240/40/90</code> per 15m), Multer v2 <code>5 MB</code> audio MIME + extension allowlist.</td></tr>
+                <tr><td><strong>Zero Secret Leakage</strong></td><td><code>logRedactor.ts</code> strips keys/tokens/paths; <code>mapSarvamError</code> hides vendor billing states &amp; <code>.env</code> names behind safe <code>503</code> codes.</td></tr>
+                <tr><td><strong>Resilience &amp; UX Recovery</strong></td><td><code>ErrorBlock.tsx</code> one-tap retry on every Studio tab, global <code>brainarcade:ai-unavailable</code> &amp; <code>session-expired</code> events, silent <code>localStorage</code> fallback, auto MongoDB → Memory fallback.</td></tr>
+                <tr><td><strong>Accessibility &amp; i18n</strong></td><td>Mobile-first (<code>360px</code>–<code>1280px+</code>), zero horizontal overflow, <code>≥ 44px</code> touch targets, zero raw OS <code>&lt;select&gt;</code>, typing-safe keyboard shortcuts (<code>keyboard.ts</code>), Render cold-start warm-up guard (<code>useServerWarmup.ts</code>), and 12 Comfort Languages with fallback-merged <code>i18nExtras.ts</code>.</td></tr>
+                <tr><td><strong>Automated Verification</strong></td><td><strong>55/55 Vitest tests passing across 10 suites</strong>: <code>security</code>, <code>ProgressService</code>, <code>LearningPath</code>, <code>gameSanitizers</code>, <code>deepDiveSanitizer</code>, <code>boundedCache</code>, <code>languageValidators</code>, <code>slug</code>, <code>QueryUnderstandingService</code>, and <code>DocumentProvider</code>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 5: REST API -->
+      <div id="tab-api" class="doc-pane">
+        <section class="card doc-section">
+          <span class="badge badge-yellow">VERIFIED REST API SPECIFICATION</span>
+          <h2>Base URLs, Auth Cookies &amp; Rate Limits</h2>
+          <ul>
+            <li><strong>Production Same-Origin Proxy:</strong> <code>https://brain-arcade-sigma.vercel.app/api</code></li>
+            <li><strong>Direct Render Origin:</strong> <code>https://brainarcade-api.onrender.com/api</code></li>
+            <li><strong>Cookies:</strong> <code>ba_session</code> (HMAC-SHA256, 14d TTL) &amp; optional <code>ba_byok</code> (AES-256-GCM, AAD <code>uid:${userId}</code>).</li>
+            <li><strong>Rate Limits (<code>429 RATE_LIMITED</code>, <code>draft-7</code> headers):</strong> General <code>240/15m</code> · Auth <code>40/15m</code> · AI &amp; Speech <code>90/15m</code>.</li>
+          </ul>
+        </section>
+
+        <section class="card doc-section">
+          <span class="badge badge-mint">ENDPOINTS BY DOMAIN</span>
+          <h2>Complete Route Matrix</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Endpoint</th><th>Guards</th><th>Purpose &amp; Key Payload Fields</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><span class="method m-get">GET</span><code>/api/health</code></td><td>Public</td><td>Minimal liveness probe (<code>{ status: "ok", timestamp }</code>).</td></tr>
+                <tr><td><span class="method m-post">POST</span><code>/api/auth/login</code></td><td>Auth Limit</td><td>Sign in by <code>email</code>; sets <code>ba_session</code>.</td></tr>
+                <tr><td><span class="method m-post">POST</span><code>/api/auth/onboard</code></td><td>Auth Limit</td><td>Create profile (<code>fieldsOfStudy[]</code>, <code>level</code>, <code>goals[]</code>, <code>preferredLang</code>); <code>409</code> on duplicate.</td></tr>
+                <tr><td><span class="method m-post">POST</span><code>/api/auth/demo</code></td><td>Auth Limit</td><td>Enter/reset Aarav Sharma demo persona (<code>{ reset?: boolean }</code>).</td></tr>
+                <tr><td><span class="method m-get">GET</span><code>/api/auth/me</code> · <span class="method m-post">POST</span><code>/logout</code></td><td>🔒 / Public</td><td>Restore session user or clear <code>ba_session</code> &amp; <code>ba_byok</code>.</td></tr>
+                <tr><td><span class="method m-patch">PATCH</span><code>/api/auth/profile/:userId</code></td><td>🔒 Param IDOR</td><td>Update track/lang preferences; resets stale paths/spark while preserving XP &amp; Seals.</td></tr>
+                <tr><td><span class="method m-patch">PATCH</span><code>/api/auth/learning-path</code></td><td>🔒 Auth</td><td>Switch active track (<code>{ userId, pathId }</code>).</td></tr>
+                <tr><td><span class="method m-get">GET</span>/<span class="method m-post">POST</span>/<span class="method m-del">DEL</span><code>/api/auth/sarvam-key</code></td><td>🔒 (+ Auth Limit)</td><td>Inspect masked status, live-verify &amp; AES-256-GCM seal personal BYOK key, or remove it.</td></tr>
+                <tr><td><span class="method m-get">GET</span><code>/api/dashboard/:userId</code></td><td>🔒 Param IDOR</td><td>Home Hub payload: <code>dailySpark</code>, active &amp; 3-track <code>learningPaths</code>, <code>progress</code>, <code>stats</code>.</td></tr>
+                <tr><td><span class="method m-post">POST</span><code>/api/dashboard/:userId/regenerate-paths</code></td><td>🔒 IDOR + AI Limit</td><td>Generates 3 fresh non-repeating tracks (<code>excludeTitles</code>) preserving XP &amp; Seals.</td></tr>
+                <tr><td><span class="method m-post">POST</span><code>/api/topics/daily</code></td><td>🔒 Body IDOR + AI</td><td>Generate or shuffle Today's Daily Spark (<code>shuffle</code>, <code>excludeTitles</code>).</td></tr>
+                <tr><td><span class="method m-post">POST</span><code>/api/topics/brief</code></td><td>🔒 Body IDOR + AI</td><td>60s Visual Brief + interactive <code>IConceptDiagram</code> (<code>style: eli12|practical|interview</code>).</td></tr>
+                <tr><td><span class="method m-post">POST</span><code>/api/topics/deep-dive</code></td><td>🔒 Body IDOR + AI</td><td>Sanitized Deep Dive v2 (<code>primer</code>, 3–6 steps, <code>workedExample</code>, <code>code</code>, 3-opt <code>checkpoint</code>, <code>misconceptions</code>, <code>tradeoffs</code>).</td></tr>
+                <tr><td><span class="method m-post">POST</span><code>/api/topics/quiz</code></td><td>🔒 Body IDOR + AI</td><td>Dynamic MCQs (<code>questionCount: 3..10</code>, <code>excludeQuestions</code>, <code>forceFresh</code>) + Voice Feynman prompt.</td></tr>
+                <tr><td><span class="method m-post">POST</span><code>/api/topics/game</code></td><td>🔒 Body IDOR + AI</td><td>Sanitized Arcade cabinet (<code>format: sort-rush|pipeline-builder|myth-buster|cloze-blitz|memory-pairs</code>).</td></tr>
+                <tr><td><span class="method m-post">POST</span><code>/api/topics/zine</code></td><td>🔒 Body IDOR + AI</td><td>4-panel Study Zine Comic payload for HiDPI <code>&lt;canvas&gt;</code> PNG export.</td></tr>
+                <tr><td><span class="method m-post">POST</span><code>/api/tutor/chat</code></td><td>🔒 Auth + AI</td><td>6-model Micro-Tutor (<code>sarvam-105b</code>, <code>105b-think</code>, <code>105b-conversations</code>, <code>deepseekv4.1-flash-1214</code>, <code>gemma4</code>, <code>qwen38-27b</code>).</td></tr>
+                <tr><td><span class="method m-post">POST</span><code>/api/sarvam/tts</code></td><td>🔒 Auth + AI</td><td><code>bulbul:v4-flash</code> MP3 narration (max <code>2200</code> chars, <code>BoundedCache(60)</code>).</td></tr>
+                <tr><td><span class="method m-post">POST</span><code>/api/sarvam/translate</code></td><td>🔒 Auth + AI</td><td><code>1–60</code> strings (max <code>1800</code> chars), <code>purpose: "reading"|"audio"</code>, <code>BoundedCache(4000)</code>.</td></tr>
+                <tr><td><span class="method m-post">POST</span><code>/api/sarvam/stt-topic</code> &amp; <code>/stt-grade</code></td><td>🔒 Auth + AI</td><td><code>saaras:v4</code> (<code>codemix</code>) Multer v2 audio upload (<code>≤ 5 MB</code>) for Voice Search &amp; 0–10 Feynman grading.</td></tr>
+                <tr><td><span class="method m-post">POST</span><code>/api/progress/complete</code></td><td>🔒 Body IDOR</td><td>Evaluates MCQ (<code>mcqScore ≤ mcqTotal</code>) or Voice <code>≥ 7/10</code> mastery, XP &amp; strict Daily Spark streak.</td></tr>
+                <tr><td><span class="method m-post">POST</span><code>/api/progress/game-complete</code> &amp; <code>/zine-collect</code></td><td>🔒 Body IDOR</td><td>Idempotent <code>+15 XP</code> per newly won Arcade cabinet or collected Study Zine issue.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card doc-section">
+          <span class="badge badge-coral">STANDARD ERROR CODES</span>
+          <h2>Uniform Sanitized Error Matrix</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Status</th><th>Code</th><th>Trigger</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>400</code></td><td><code>VALIDATION_ERROR</code> · <code>INVALID_AUDIO_TYPE</code> · <code>INVALID_API_KEY</code></td><td>Zod schema violation, non-audio upload, or failed live BYOK verification.</td></tr>
+                <tr><td><code>401</code></td><td><code>UNAUTHENTICATED</code></td><td>Missing, tampered, or expired <code>ba_session</code> cookie.</td></tr>
+                <tr><td><code>403</code></td><td><code>FORBIDDEN</code> · <code>CORS_FORBIDDEN</code></td><td>Cross-user IDOR attempt or unlisted browser Origin.</td></tr>
+                <tr><td><code>404 / 409</code></td><td><code>NOT_FOUND</code> · <code>EMAIL_ALREADY_EXISTS</code></td><td>Unknown route/resource or duplicate onboarding email.</td></tr>
+                <tr><td><code>429</code></td><td><code>RATE_LIMITED</code> · <code>AI_RATE_LIMITED</code></td><td>Express rate limiter or upstream Sarvam throttling.</td></tr>
+                <tr><td><code>502 / 503</code></td><td><code>AI_UPSTREAM_ERROR</code> · <code>AI_SERVICE_UNAVAILABLE</code></td><td>Upstream AI failure/quota exhaustion (triggers client BYOK banner).</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'base',
+      securityLevel: 'loose',
+      fontFamily: 'DM Sans, system-ui, sans-serif',
+      themeVariables: {
+        primaryColor: '#FFE866',
+        primaryTextColor: '#111111',
+        primaryBorderColor: '#111111',
+        lineColor: '#111111',
+        secondaryColor: '#DDD6FE',
+        tertiaryColor: '#A7F3D0',
+        noteBkgColor: '#FFFDF5',
+        noteBorderColor: '#111111',
+        actorBkg: '#FFE866',
+        actorBorder: '#111111',
+        actorTextColor: '#111111',
+        signalColor: '#111111',
+        signalTextColor: '#111111'
+      }
+    });
+
+    async function renderVisibleMermaid(container) {
+      const nodes = Array.from(container.querySelectorAll('.mermaid:not([data-processed="true"])'));
+      if (nodes.length > 0) {
+        await mermaid.run({ nodes });
+      }
+    }
+
+    window.switchTab = async function (tabId, updateHash = true) {
+      document.querySelectorAll('.doc-pane').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.side-btn').forEach(b => b.classList.remove('active'));
+      const pane = document.getElementById('tab-' + tabId) || document.getElementById('tab-overview');
+      const btn = document.querySelector(`.side-btn[data-tab="${tabId}"]`) || document.querySelector('.side-btn[data-tab="overview"]');
+      pane.classList.add('active');
+      if (btn) btn.classList.add('active');
+      if (updateHash && location.hash !== '#' + tabId) {
+        history.replaceState(null, '', '#' + tabId);
+      }
+      await renderVisibleMermaid(pane);
+    };
+
+    window.filterDocs = async function (rawQuery) {
+      const q = rawQuery.trim().toLowerCase();
+      const status = document.getElementById('search-status');
+      const allPanes = Array.from(document.querySelectorAll('.doc-pane'));
+      const allSections = Array.from(document.querySelectorAll('.doc-section'));
+
+      if (!q) {
+        allSections.forEach(s => s.classList.remove('hidden-by-search'));
+        status.classList.remove('show');
+        const currentHash = (location.hash || '#overview').replace('#', '');
+        await window.switchTab(currentHash, false);
+        return;
+      }
+
+      let matches = 0;
+      allPanes.forEach(p => p.classList.add('active'));
+      allSections.forEach(sec => {
+        const hit = sec.textContent.toLowerCase().includes(q);
+        sec.classList.toggle('hidden-by-search', !hit);
+        if (hit) matches++;
+      });
+      status.textContent = matches > 0
+        ? `Showing ${matches} matching documentation section${matches === 1 ? '' : 's'} for "${rawQuery.trim()}"`
+        : `No sections matched "${rawQuery.trim()}". Try "BYOK", "Cache", "Mermaid", "Quiz", or "TTS".`;
+      status.classList.add('show');
+      for (const pane of allPanes) {
+        await renderVisibleMermaid(pane);
+      }
+    };
+
+    const initialTab = (location.hash || '#overview').replace('#', '');
+    await window.switchTab(initialTab, false);
+  </script>
+</body>
+</html>

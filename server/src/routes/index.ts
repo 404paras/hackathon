@@ -2,6 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import type { AppContainer } from '../container.js';
 import { createAuthRoutes } from './authRoutes.js';
 import { createDashboardRoutes } from './dashboardRoutes.js';
+import { createNotesRoutes } from './notesRoutes.js';
 import { createProgressRoutes } from './progressRoutes.js';
 import { createSarvamRoutes } from './sarvamRoutes.js';
 import { createTopicRoutes } from './topicRoutes.js';
@@ -31,6 +32,7 @@ export function createApiRouter(container: AppContainer, limiters?: ApiLimiters)
   router.use('/topics', aiLimiter, createTopicRoutes(container.controllers.topic));
   router.use('/tutor', aiLimiter, createTutorRoutes(container.controllers.tutor));
   router.use('/sarvam', aiLimiter, createSarvamRoutes(container.controllers.sarvam));
+  router.use('/notes', aiLimiter, createNotesRoutes(container.controllers.notes));
   router.use('/progress', createProgressRoutes(container.controllers.progress));
 
   return router;

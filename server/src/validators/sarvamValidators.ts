@@ -20,6 +20,13 @@ export const translateRequestSchema = z.object({
   purpose: z.enum(['reading', 'audio']).optional().default('reading'),
 });
 
+export const understandQueryRequestSchema = z.object({
+  query: z
+    .string()
+    .transform(stripControlChars)
+    .pipe(z.string().min(1, 'Query is required').max(200)),
+});
+
 export const sttGradeFormSchema = z.object({
   topicTitle: z
     .string()
