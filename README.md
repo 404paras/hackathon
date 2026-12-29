@@ -1,9 +1,15 @@
 # BrainArcade: learn one concept in 5 minutes, then prove you know it
 
 > Built for the Sarvam Year-End Hackathon · Track: Resolution 04, *Learn a New Skill*
-> **Live app:** https://brain-arcade-sigma.vercel.app · **Docs site:** https://404paras.github.io/hackathon/ · **API health:** https://brainarcade-api.onrender.com/api/health
+> **Live app:** https://brain-arcade-sigma.vercel.app · **Demo video:** https://youtu.be/hSqk5FIPpUI · **Docs site:** https://404paras.github.io/hackathon/ · **API health:** https://brainarcade-api.onrender.com/api/health
 
 **The problem:** people want to learn a new skill, but long courses are easy to quit and passive videos don't stick. **BrainArcade** turns any topic (typed, spoken, or from your own notes) into a short lesson you actually do: a 60-second visual brief, a deeper study pass, five quick games, and a quiz. You finish with proof that you understood it. Lessons and narration work in English, Hinglish and 10 Indian languages.
+
+## Demo video (3m 43s)
+
+[![Watch BrainArcade Full Demo](https://i.ytimg.com/vi/hSqk5FIPpUI/hqdefault.jpg)](https://youtu.be/hSqk5FIPpUI)
+
+Watch the live full-feature walkthrough (English + Hinglish narration): https://youtu.be/hSqk5FIPpUI
 
 ## Try it in 2 minutes (no signup)
 
