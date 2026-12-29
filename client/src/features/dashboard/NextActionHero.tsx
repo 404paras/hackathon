@@ -36,7 +36,8 @@ export function pickNextAction(
   dashboard: DashboardData,
   display: DashboardData,
   resume: LastTopic | null,
-  ui: Ui
+  ui: Ui,
+  preferSpark = false
 ): NextAction | null {
   const cands: Candidate[] = [];
   const spark = dashboard.dailySpark;
@@ -44,11 +45,33 @@ export function pickNextAction(
   const mod = path.activeModule;
   const displayMod = display.learningPath.activeModule;
 
-  if (resume) {
-    cands.push({ kind: 'resume', slug: resume.slug, title: resume.title, shown: resume.title, blurb: '', tab: resume.tab });
-  }
-  if (!spark.completedToday) {
-    cands.push({ kind: 'spark', slug: spark.slug, title: spark.title, shown: display.dailySpark.title, blurb: display.dailySpark.teaser, tab: 'brief' });
+  const sparkCand: Candidate | null = !spark.completedToday
+    ? {
+        kind: 'spark',
+        slug: spark.slug,
+        title: spark.title,
+        shown: display.dailySpark.title,
+        blurb: display.dailySpark.teaser,
+        tab: 'brief',
+      }
+    : null;
+  const resumeCand: Candidate | null = resume
+    ? {
+        kind: 'resume',
+        slug: resume.slug,
+        title: resume.title,
+        shown: resume.title,
+        blurb: '',
+        tab: resume.tab,
+      }
+    : null;
+
+  if (preferSpark) {
+    if (sparkCand) cands.push(sparkCand);
+    if (resumeCand) cands.push(resumeCand);
+  } else {
+    if (resumeCand) cands.push(resumeCand);
+    if (sparkCand) cands.push(sparkCand);
   }
   if (mod && displayMod) {
     cands.push({ kind: 'module', slug: mod.slug, title: mod.title, shown: displayMod.title, blurb: displayMod.summary, tab: 'brief' });
@@ -81,6 +104,7 @@ interface NextActionHeroProps {
   dashboard: DashboardData;
   display: DashboardData;
   resume: LastTopic | null;
+  preferSpark?: boolean;
   language: SupportedLang;
   shuffling: boolean;
   onOpenTopic: (title: string, tab?: StudioTab) => void;
@@ -92,6 +116,7 @@ export function NextActionHero({
   dashboard,
   display,
   resume,
+  preferSpark = false,
   language,
   shuffling,
   onOpenTopic,
@@ -99,7 +124,7 @@ export function NextActionHero({
   onFocusSearch,
 }: NextActionHeroProps) {
   const ui = getUi(language);
-  const action = pickNextAction(dashboard, display, resume, ui);
+  const action = pickNextAction(dashboard, display, resume, ui, preferSpark);
 
   if (!action) {
     return (
@@ -157,7 +182,11 @@ export function NextActionHero({
         <div className="mt-3 flex flex-wrap gap-2">
           {alts.map((a) => (
             <ArcadeButton key={a.slug} variant="white" onClick={() => onOpenTopic(a.title, a.tab)} className="!px-3 !py-2 text-xs">
-              {a.kind === 'spark' ? ui.nhAltSpark : a.kind === 'module' ? ui.nhAltTrack : ui.continueWhereLeftOff}
+              {a.kind === 'spark'
+                ? `${ui.nhAltSpark}: ${a.shown}`
+                : a.kind === 'module'
+                  ? ui.nhAltTrack
+                  : `${ui.continueWhereLeftOff}: ${a.shown}`}
             </ArcadeButton>
           ))}
           {!dashboard.dailySpark.completedToday && (

@@ -92,11 +92,12 @@ export function VisualBriefView({
           <p className="mt-1.5 text-sm sm:text-base text-[#444]">{brief.subtitle}</p>
         </div>
 
-        {/* Integrated Audio Spark Player */}
+        {/* Integrated Audio Spark Player (preloads automatically once brief settles) */}
         <AudioSparkPlayer
           script={brief.audioScript}
           languageCode={languageCode}
           translating={translating}
+          preload
         />
       </ArcadeCard>
 

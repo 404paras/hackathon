@@ -287,6 +287,7 @@ export function DeepDiveView({
 
           <AudioSparkPlayer
             compact
+            preload
             title={ui.listenToStep(current.stepNumber)}
             script={stepAudioScript}
             languageCode={language}
@@ -428,6 +429,7 @@ export function DeepDiveView({
 
           <AudioSparkPlayer
             compact
+            preload
             title={ui.listenToSummary}
             script={summaryAudioScript}
             languageCode={language}
@@ -575,6 +577,7 @@ export function DeepDiveView({
             <div className="border-t-2 border-[#111] bg-[#FFFDF5] p-4 space-y-4">
               <AudioSparkPlayer
                 compact
+                preload
                 title={ui.listenToSummary}
                 script={summaryAudioScript}
                 languageCode={language}

@@ -13,7 +13,7 @@ import { useVoiceRecorder } from '../../hooks/useVoiceRecorder';
 import { authApi } from '../../services/api/authApi';
 import { sarvamApi } from '../../services/api/sarvamApi';
 import { topicApi } from '../../services/api/topicApi';
-import { lastTopicKey, readStored, type LastTopic } from '../../utils/studyProgress';
+import { clearStored, lastTopicKey, readStored, type LastTopic } from '../../utils/studyProgress';
 import { CollectionShelf } from './CollectionShelf';
 import { MemoryCheckCard, pickMemoryCheck } from './MemoryCheckCard';
 import { NextActionHero } from './NextActionHero';
@@ -49,9 +49,11 @@ export function HomeHubPage({
   const [resolvingQuery, setResolvingQuery] = useState(false);
   const [notesModalOpen, setNotesModalOpen] = useState(false);
   const [shuffling, setShuffling] = useState(false);
+  const [preferSpark, setPreferSpark] = useState(false);
   const [transcribingVoice, setTranscribingVoice] = useState(false);
   const [resettingDemo, setResettingDemo] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const seenSparksRef = useRef<string[]>([]);
 
   const voice = useVoiceRecorder(async (blob) => {
     try {
@@ -130,13 +132,27 @@ export function HomeHubPage({
   const handleShuffleSpark = async () => {
     try {
       setShuffling(true);
-      await topicApi.generateDailySpark({
+      const currentTitle = dashboard.dailySpark.title;
+      if (currentTitle && !seenSparksRef.current.includes(currentTitle)) {
+        seenSparksRef.current = [...seenSparksRef.current, currentTitle].slice(-12);
+      }
+      const { dailySpark: nextSpark } = await topicApi.generateDailySpark({
         userId: user.id,
         shuffle: true,
-        excludeTitles: [dashboard.dailySpark.title],
+        excludeTitles: seenSparksRef.current,
       });
+      if (nextSpark?.title && !seenSparksRef.current.includes(nextSpark.title)) {
+        seenSparksRef.current = [...seenSparksRef.current, nextSpark.title].slice(-12);
+      }
+      // Focus the hero on the newly generated spark instead of staying pinned on `resume`
+      setPreferSpark(true);
       await refreshDashboard(user.id);
-      showToast('Fresh Daily Spark ready! Master it today to grow your streak.', 'success');
+      showToast(
+        nextSpark?.title
+          ? `Fresh Daily Spark: ${nextSpark.title}!`
+          : 'Fresh Daily Spark ready! Master it today to grow your streak.',
+        'success'
+      );
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not shuffle Daily Spark', 'error');
     } finally {
@@ -147,6 +163,9 @@ export function HomeHubPage({
   const handleResetDemo = async () => {
     try {
       setResettingDemo(true);
+      clearStored(lastTopicKey(user.id));
+      seenSparksRef.current = [];
+      setPreferSpark(false);
       const { user: freshDemo } = await authApi.enterDemo(true);
       setSessionUser(freshDemo);
       await refreshDashboard(freshDemo.id);
@@ -234,7 +253,7 @@ export function HomeHubPage({
               className="shrink-0 !py-2.5"
             >
               <FileUp className="h-4 w-4" />
-              <span className="hidden sm:inline">Notes</span>
+              <span className="hidden sm:inline">{ui.notesBtn}</span>
             </ArcadeButton>
 
             <ArcadeButton
@@ -272,6 +291,7 @@ export function HomeHubPage({
         dashboard={dashboard}
         display={displayDashboard}
         resume={resume}
+        preferSpark={preferSpark}
         language={activeLang}
         shuffling={shuffling}
         onOpenTopic={onOpenTopic}

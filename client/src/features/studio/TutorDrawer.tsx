@@ -32,7 +32,7 @@ const MODEL_DROPDOWN_ITEMS: DropdownItem<TutorModelId>[] = TUTOR_MODELS.map((m) 
  * - Custom BrainArcade Model Switcher (6 live-verified Sarvam v2 chat models)
  * - Automatic live thread translation whenever Comfort Language switches mid-chat
  *   (e.g. বাংলা → हिन्दी translates existing messages, follow-up prompts, and chips!)
- * - Localized starter prompts & UI strings across all 8 Indian languages
+ * - Localized starter prompts & UI strings across all 12 comfort languages (10 Indian languages + English & Hinglish)
  * - Full-height bottom sheet on mobile phones, right-hand drawer on tablet/desktop.
  */
 export function TutorDrawer({

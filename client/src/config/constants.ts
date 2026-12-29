@@ -123,14 +123,14 @@ export const TUTOR_MODELS: TutorModelOption[] = [
     label: 'Gemma 4',
     shortLabel: 'Gemma 4',
     badge: 'Ultra Fast',
-    description: 'Blazing-fast concise explanations via Sarvam v2',
+    description: 'Blazing-fast concise explanations via Sarvam Token Factory',
   },
   {
     id: 'qwen38-27b',
     label: 'Qwen 3.8 27B',
     shortLabel: 'Qwen 27B',
     badge: 'Fast Tech',
-    description: 'Snappy technical breakdowns via Sarvam v2',
+    description: 'Snappy technical breakdowns via Sarvam Token Factory',
   },
 ];
 

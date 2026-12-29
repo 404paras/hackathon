@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Languages, MessageCircleQuestion, X } from 'lucide-react';
+import { Check, Languages, MessageCircleQuestion, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArcadeButton } from '../../components/ui/ArcadeButton';
 import { ErrorBlock } from '../../components/ui/ErrorBlock';
@@ -413,13 +413,8 @@ export function TopicStudioPage({
 
   return (
     <main className="mx-auto max-w-4xl px-3 py-5 sm:px-5 sm:py-8 space-y-5">
-      {/* Top Studio Bar: Back + Responsive Tabs + Tutor Button */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <ArcadeButton variant="white" onClick={onBackHome} className="px-3 py-2 text-xs sm:text-sm">
-          <ArrowLeft className="h-4 w-4" />
-          {ui.homeHub}
-        </ArcadeButton>
-
+      {/* Top Studio Bar: Tutor Action (Navbar already provides sticky Back) */}
+      <div className="flex flex-wrap items-center justify-end gap-2.5">
         <ArcadeButton
           variant="lavender"
           onClick={() => handleOpenTutor()}

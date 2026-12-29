@@ -1,4 +1,4 @@
-import { ArrowRight, Play, Search, Sparkles, Zap } from 'lucide-react';
+import { ArrowRight, Play, Sparkles, Zap } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { ArcadeBadge } from '../../components/ui/ArcadeBadge';
 import { ArcadeButton } from '../../components/ui/ArcadeButton';
@@ -25,13 +25,17 @@ const MOVES = [
 
 const LANGS = [
   ['English', 'EN'],
+  ['Hinglish', 'Mix'],
   ['हिन्दी', 'Hindi'],
   ['தமிழ்', 'Tamil'],
-  ['বাংলা', 'Bengali'],
   ['తెలుగు', 'Telugu'],
+  ['বাংলা', 'Bengali'],
   ['मराठी', 'Marathi'],
   ['ಕನ್ನಡ', 'Kannada'],
-  ['Hinglish', 'Mix'],
+  ['ગુજરાતી', 'Gujarati'],
+  ['മലയാളം', 'Malayalam'],
+  ['ਪੰਜਾਬੀ', 'Punjabi'],
+  ['ଓଡ଼ିଆ', 'Odia'],
 ] as const;
 
 /**
@@ -52,7 +56,6 @@ export function OnboardingPage({ onComplete }: OnboardingPageProps) {
   const [submitting, setSubmitting] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
   const [showForm, setShowForm] = useState(false);
-  const [topic, setTopic] = useState('');
   const [nameError, setNameError] = useState('');
   const [onboardError, setOnboardError] = useState('');
   const formRef = useRef<HTMLDivElement>(null);
@@ -62,7 +65,7 @@ export function OnboardingPage({ onComplete }: OnboardingPageProps) {
     window.setTimeout(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
   };
 
-  const finish = () => onComplete(topic.trim() || undefined);
+  const finish = () => onComplete();
 
   const handleDemo = async () => {
     try {
@@ -174,36 +177,11 @@ export function OnboardingPage({ onComplete }: OnboardingPageProps) {
           </span>
         </h1>
         <p className="mt-5 max-w-xl text-base leading-relaxed text-[#333] sm:text-lg">
-          Real skills in 60-second visual lessons you can <b>trace, play and prove</b> — in 8 Indian
-          languages, with a voice that reads along.
+          Real skills in 60-second visual lessons you can <b>trace, play and prove</b> — from any
+          topic, voice prompt, or photo of your notes, in <b>10 Indian languages + Hinglish</b>.
         </p>
-        <div id="start" className="mt-6 w-full max-w-xl scroll-mt-20 space-y-3">
+        <div id="start" className="mt-6 w-full max-w-xl scroll-mt-20">
           {startOwn}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (topic.trim()) openForm();
-            }}
-            className="flex gap-2 rounded-2xl border-2 border-[#111] bg-white p-1.5"
-          >
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#555]" />
-              <input
-                type="text"
-                value={topic}
-                onChange={(e) => setTopic(e.target.value)}
-                aria-label="Learn anything"
-                placeholder="Learn anything… e.g. Raft"
-                className="w-full rounded-xl bg-[#FFFDF5] py-2.5 pl-9 pr-3 text-sm font-medium outline-none focus:ring-2 focus:ring-[#111]"
-              />
-            </div>
-            <ArcadeButton type="submit" variant="ink" className="shrink-0 !py-2.5">
-              Go <ArrowRight className="h-4 w-4" />
-            </ArcadeButton>
-          </form>
-          <p className="font-mono text-xs font-bold text-[#555]">
-            🔥 Meet Aarav: 6-day streak · 4 stamps · try his track
-          </p>
         </div>
       </section>
 

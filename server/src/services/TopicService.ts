@@ -70,35 +70,95 @@ export class TopicService {
         ...(params.shuffle && user.dailySparkTitle ? [user.dailySparkTitle] : []),
       ])
     );
+    const excludedSlugs = new Set(exclude.map((t) => toSlug(t)));
 
-    let spark: IDailySpark;
+    const pickFallbackSpark = (): IDailySpark => {
+      const primaryField = (user.fieldsOfStudy?.[0] || user.fieldOfStudy)
+        .split(/[,—]/)[0]
+        .trim();
+      const pathModules = (
+        user.learningPaths ?? (user.learningPath ? [user.learningPath] : [])
+      ).flatMap((p) => p.modules);
+      const unseenModule = pathModules.find(
+        (m) => !masteredSlugs.has(m.slug) && !excludedSlugs.has(m.slug)
+      );
+      if (unseenModule) {
+        return {
+          title: unseenModule.title,
+          slug: unseenModule.slug,
+          teaser: unseenModule.summary,
+          estimatedSeconds: 60,
+          tags: [primaryField, 'Daily Streak', '60s Brief'],
+        };
+      }
+
+      const curatedFallbacks: Array<{ title: string; teaser: string }> = [
+        {
+          title: 'Write-Ahead Logging',
+          teaser: 'How databases survive sudden crashes without losing a single committed write.',
+        },
+        {
+          title: 'Bloom Filters',
+          teaser: 'Answer "is this key definitely missing?" in O(1) space using tiny bit arrays.',
+        },
+        {
+          title: 'Circuit Breaker Pattern',
+          teaser: 'Stop one slow microservice from cascading into a full system outage.',
+        },
+        {
+          title: 'Backpressure in Streams',
+          teaser: 'Keep fast producers from overwhelming slow consumers in real-time pipelines.',
+        },
+        {
+          title: 'Vector Embeddings',
+          teaser: 'Turn meaning into coordinates so AI finds concepts instead of exact keywords.',
+        },
+        {
+          title: 'Idempotency Keys',
+          teaser: 'Make payment retries safe so double clicks never charge a customer twice.',
+        },
+        {
+          title: 'Token Bucket Rate Limiting',
+          teaser: 'Allow bursty traffic cleanly while protecting APIs from noisy neighbors.',
+        },
+        {
+          title: `${primaryField} Mental Models`,
+          teaser: `Master a high-leverage ${primaryField} idea in 60 seconds and secure today's streak!`,
+        },
+      ];
+
+      const freshFallback =
+        curatedFallbacks.find((item) => !excludedSlugs.has(toSlug(item.title))) ??
+        curatedFallbacks[0];
+
+      return {
+        title: freshFallback.title,
+        slug: toSlug(freshFallback.title),
+        teaser: freshFallback.teaser,
+        estimatedSeconds: 60,
+        tags: [primaryField, 'Daily Streak', '60s Brief'],
+      };
+    };
+
+    let spark: IDailySpark | null = null;
     try {
-      spark = await this.curriculumAI.generateDailySpark({
+      const candidate = await this.curriculumAI.generateDailySpark({
         fieldOfStudy: user.fieldOfStudy,
         level: user.level,
         goal: user.goal,
         excludeTitles: exclude,
+        shuffle: params.shuffle,
       });
+      // Reject a duplicate topic when the learner explicitly asked for a Different Spark
+      if (!params.shuffle || !excludedSlugs.has(candidate.slug)) {
+        spark = candidate;
+      }
     } catch {
-      // Resilient fallback from unmastered learning-path modules or field fundamentals
-      const candidateFromPaths = (user.learningPaths ?? (user.learningPath ? [user.learningPath] : []))
-        .flatMap((p) => p.modules)
-        .find(
-          (m) =>
-            !masteredSlugs.has(m.slug) &&
-            !exclude.some((ex) => toSlug(ex) === m.slug)
-        );
-      const primaryField = (user.fieldsOfStudy?.[0] || user.fieldOfStudy).split(/[,—]/)[0].trim();
-      const title = candidateFromPaths?.title || `${primaryField} Mental Models`;
-      spark = {
-        title,
-        slug: toSlug(title),
-        teaser:
-          candidateFromPaths?.summary ||
-          `Master a high-leverage ${primaryField} idea in 60 seconds and secure today's streak!`,
-        estimatedSeconds: 60,
-        tags: [primaryField, 'Daily Streak', '60s Brief'],
-      };
+      spark = null;
+    }
+
+    if (!spark) {
+      spark = pickFallbackSpark();
     }
 
     await this.userRepo.updateById(user.id, {
