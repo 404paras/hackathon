@@ -10,9 +10,11 @@ import {
   Sparkles,
   Star,
 } from 'lucide-react';
+import { useState } from 'react';
 import { ArcadeBadge } from '../../components/ui/ArcadeBadge';
 import { ArcadeButton } from '../../components/ui/ArcadeButton';
 import { ArcadeCard } from '../../components/ui/ArcadeCard';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { DashboardPending } from './DashboardPending';
 import { LoadingBlock } from '../../components/ui/LoadingBlock';
 import { QUICK_TOPIC_SUGGESTIONS } from '../../config/constants';
@@ -33,6 +35,7 @@ export function ExplorePathsPage({
   onOpenSettings,
 }: ExplorePathsPageProps) {
   const { user, dashboard, regeneratingPaths, regenerateLearningPaths } = useApp();
+  const [confirmRegenOpen, setConfirmRegenOpen] = useState(false);
 
   const activeLang = user?.preferredLang ?? 'en-IN';
   const { dashboard: displayDashboard } = useDashboardTranslation(
@@ -90,11 +93,7 @@ export function ExplorePathsPage({
               type="button"
               variant="coral"
               disabled={regeneratingPaths}
-              onClick={() => {
-                if (window.confirm('Replace your current learning paths with freshly generated ones?')) {
-                  void regenerateLearningPaths();
-                }
-              }}
+              onClick={() => setConfirmRegenOpen(true)}
               className="text-xs sm:text-sm py-2.5 px-4"
             >
               {regeneratingPaths ? (
@@ -259,6 +258,24 @@ export function ExplorePathsPage({
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmRegenOpen}
+        title="Generate fresh learning paths?"
+        subtitle="AI CURRICULUM REFRESH"
+        description="This will replace your current suggested tracks with brand-new learning paths tailored to your active goals and skill level."
+        note="Your earned XP, streak, and Mastery Stamps stay safely saved."
+        confirmLabel="Generate Fresh Paths"
+        cancelLabel="Keep Current Paths"
+        tone="coral"
+        icon="sparkles"
+        busy={regeneratingPaths}
+        onCancel={() => setConfirmRegenOpen(false)}
+        onConfirm={() => {
+          setConfirmRegenOpen(false);
+          void regenerateLearningPaths();
+        }}
+      />
     </main>
   );
 }

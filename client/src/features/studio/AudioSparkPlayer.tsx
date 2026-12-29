@@ -23,6 +23,8 @@ interface AudioSparkPlayerProps {
   autoPlayKey?: string | null;
   /** Optional extra control rendered in the header row */
   headerExtra?: ReactNode;
+  /** Pre-synthesize & buffer audio automatically once script is ready (never while translating) */
+  preload?: boolean;
 }
 
 const WAVE_BARS = [10, 18, 12, 22, 14, 24, 10, 20, 15, 22, 12, 18, 14, 20];
@@ -47,9 +49,14 @@ export function AudioSparkPlayer({
   onEnded,
   autoPlayKey,
   headerExtra,
+  preload = false,
 }: AudioSparkPlayerProps) {
   const { loading, playing, rate, currentTime, duration, error, togglePlay, seekTo, setPlaybackRate } =
-    useAudioSpark(script, languageCode, { onEnded, autoPlayKey });
+    useAudioSpark(script, languageCode, {
+      onEnded,
+      autoPlayKey,
+      preload: preload && !translating,
+    });
 
   const [speedOpen, setSpeedOpen] = useState(false);
   const speedMenuRef = useRef<HTMLDivElement>(null);

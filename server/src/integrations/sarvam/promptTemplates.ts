@@ -11,12 +11,17 @@ export const promptTemplates = {
     level: SkillLevel;
     goal: string;
     excludeTitles: string[];
+    shuffle?: boolean;
   }): string {
     const excludeList = params.excludeTitles.length
-      ? `DO NOT pick any of these already-seen topics: ${params.excludeTitles.join(', ')}.`
+      ? `STRICT EXCLUSION — DO NOT pick or lightly rename ANY of these already-seen topics: ${params.excludeTitles.join(', ')}.`
+      : '';
+    const noveltyHint = params.shuffle
+      ? 'The learner clicked "Different spark" — pick a fresh, surprising, clearly different sub-topic angle.'
       : '';
     return `Pick ONE super-interesting, specific, learn-in-5-minutes topic for a ${params.level} learner studying "${params.fieldOfStudy}" whose goal is "${params.goal}".
 ${excludeList}
+${noveltyHint}
 Return ONLY valid JSON with these exact keys:
 {
   "title": "Concise, punchy 2-5 word topic name",

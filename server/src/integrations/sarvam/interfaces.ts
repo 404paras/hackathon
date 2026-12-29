@@ -25,6 +25,7 @@ export interface ICurriculumProvider {
     level: SkillLevel;
     goal: string;
     excludeTitles: string[];
+    shuffle?: boolean;
   }): Promise<IDailySpark>;
 
   generateLearningPath(params: {

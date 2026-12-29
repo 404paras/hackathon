@@ -35,7 +35,8 @@ export class SarvamCurriculumProvider implements ICurriculumProvider {
     userPrompt: string,
     context: string,
     maxTokens = 2000,
-    timeoutSec?: number
+    timeoutSec?: number,
+    temperature = 0.45
   ): Promise<T> {
     const client = getSarvamClient();
     const runOnce = async (
@@ -52,7 +53,7 @@ export class SarvamCurriculumProvider implements ICurriculumProvider {
             },
             { role: 'user', content: userPrompt },
           ],
-          temperature: 0.45,
+          temperature,
           max_tokens: maxTokens,
           response_format: { type: 'json_object' },
           ...(model === SARVAM_MODELS.CURRICULUM ? { reasoning_effort: 'none' as const } : {}),
@@ -81,13 +82,20 @@ export class SarvamCurriculumProvider implements ICurriculumProvider {
     level: SkillLevel;
     goal: string;
     excludeTitles: string[];
+    shuffle?: boolean;
   }): Promise<IDailySpark> {
     const raw = await this.requestJson<{
       title: string;
       teaser: string;
       estimatedSeconds?: number;
       tags?: string[];
-    }>(promptTemplates.dailySpark(params), 'daily spark generation', 500);
+    }>(
+      promptTemplates.dailySpark(params),
+      'daily spark generation',
+      500,
+      undefined,
+      params.shuffle ? 0.8 : 0.45
+    );
 
     const title = (raw.title || 'Systems Thinking Fundamentals').trim();
     return {
